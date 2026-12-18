@@ -1,4 +1,4 @@
- name: Build APK
+  name: Build APK
 on:
   workflow_dispatch:
   push:
@@ -12,47 +12,6 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - name: Create debug keystore
-        run: |
-          keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-      - name: Create dummy google-services.json
-        run: |
-          PKG=$(grep -m1 'applicationId' app/build.gradle.kts | sed 's/.*"\(.*\)".*/\1/')
-          cat > app/google-services.json <<EOF
-          {
-            "project_info": {
-              "project_number": "123456789012",
-              "project_id": "dummy-project",
-              "storage_bucket": "dummy-project.appspot.com"
-            },
-            "client": [
-              {
-                "client_info": {
-                  "mobilesdk_app_id": "1:123456789012:android:abcdef1234567890",
-                  "android_client_info": { "package_name": "$PKG" }
-                },
-                "oauth_client": [
-                  {
-                    "client_id": "123456789012-dummy.apps.googleusercontent.com",
-                    "client_type": 3
-                  }
-                ],
-                "api_key": [ { "current_key": "dummy-api-key" } ],
-                "services": {
-                  "appinvite_service": {
-                    "other_platform_oauth_client": [
-                      {
-                        "client_id": "123456789012-dummy.apps.googleusercontent.com",
-                        "client_type": 3
-                      }
-                    ]
-                  }
-                }
-              }
-            ],
-            "configuration_version": "1"
-          }
-          EOF
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 9.3.1
