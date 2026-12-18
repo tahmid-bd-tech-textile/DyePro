@@ -1,4 +1,4 @@
-# DyeLab
+# DyePro
 
 A simple Android app that calculates textile dyeing recipes.
 
