@@ -28,7 +28,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.DeleteOutline
@@ -83,8 +82,8 @@ import com.example.ui.theme.CrimsonAccent
 import com.example.ui.theme.EmeraldDark
 import com.example.ui.theme.EmeraldPrimary
 import com.example.ui.theme.JetBrainsMonoFamily
-import com.google.firebase.Timestamp
 import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -92,11 +91,9 @@ import java.util.Locale
 fun DashboardScreen(
     tasksState: UiState<List<RecipeTask>>,
     profile: UserProfile?,
-    fallbackDisplayName: String,
     isDarkTheme: Boolean,
     onToggleTheme: () -> Unit,
     onOpenProfile: () -> Unit,
-    onSignOut: () -> Unit,
     onCreateNewTask: () -> Unit,
     onOpenTask: (RecipeTask) -> Unit,
     onRenameTask: (taskId: String, newName: String) -> Unit,
@@ -105,7 +102,7 @@ fun DashboardScreen(
     var taskToRename by remember { mutableStateOf<RecipeTask?>(null) }
     var taskToDelete by remember { mutableStateOf<RecipeTask?>(null) }
 
-    val displayName = profile?.fullName?.ifBlank { fallbackDisplayName } ?: fallbackDisplayName.ifBlank { "Lab Researcher" }
+    val displayName = profile?.fullName?.ifBlank { "Lab Researcher" } ?: "Lab Researcher"
 
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
@@ -143,15 +140,6 @@ fun DashboardScreen(
                         Icon(
                             imageVector = if (isDarkTheme) Icons.Default.LightMode else Icons.Default.DarkMode,
                             contentDescription = "Toggle light or dark mode",
-                        )
-                    }
-                    IconButton(
-                        onClick = onSignOut,
-                        modifier = Modifier.testTag("sign_out_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.Logout,
-                            contentDescription = stringResource(R.string.action_sign_out),
                         )
                     }
                 },
@@ -686,7 +674,7 @@ private fun RenameTaskDialog(
     )
 }
 
-private fun formatTaskTimestamp(ts: Timestamp?): String {
-    if (ts == null) return "Just now"
-    return SimpleDateFormat("dd MMM, HH:mm", Locale.US).format(ts.toDate())
+private fun formatTaskTimestamp(epochMillis: Long?): String {
+    if (epochMillis == null || epochMillis <= 0L) return "Just now"
+    return SimpleDateFormat("dd MMM, HH:mm", Locale.US).format(Date(epochMillis))
 }

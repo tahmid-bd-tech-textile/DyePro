@@ -20,7 +20,6 @@ import com.example.model.UiState
 import com.example.model.UserProfile
 import com.example.model.VolumeUnit
 import com.example.model.WeightUnit
-import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -36,21 +35,14 @@ import java.util.UUID
 
 class DyeLabViewModel(
     private val repository: DyeLabRepository,
-    private val currentUserId: String,
-    private val initialDisplayName: String,
-    private val initialEmail: String,
 ) : ViewModel() {
 
-    val tasksState: StateFlow<UiState<List<RecipeTask>>> = repository.observeTasks(currentUserId)
+    val tasksState: StateFlow<UiState<List<RecipeTask>>> = repository.observeTasks()
         .map<List<RecipeTask>, UiState<List<RecipeTask>>> { UiState.Success(it) }
         .catch { error ->
-            val firestoreError = generateSequence(error) { it.cause }
-                .filterIsInstance<FirebaseFirestoreException>()
-                .firstOrNull()
-            if (firestoreError == null && error is CancellationException) throw error
-            val root = firestoreError ?: error
-            Log.w(TAG, "Error observing tasks", root)
-            emit(UiState.Error(root.localizedMessage ?: "Failed to load laboratory tasks."))
+            if (error is CancellationException) throw error
+            Log.w(TAG, "Error observing tasks", error)
+            emit(UiState.Error(error.localizedMessage ?: "Failed to load laboratory tasks."))
         }
         .stateIn(
             scope = viewModelScope,
@@ -58,13 +50,10 @@ class DyeLabViewModel(
             initialValue = UiState.Loading
         )
 
-    val userProfile: StateFlow<UserProfile?> = repository.observeUserProfile(currentUserId)
+    val userProfile: StateFlow<UserProfile?> = repository.observeUserProfile()
         .catch { error ->
-            val firestoreError = generateSequence(error) { it.cause }
-                .filterIsInstance<FirebaseFirestoreException>()
-                .firstOrNull()
-            if (firestoreError == null && error is CancellationException) throw error
-            Log.w(TAG, "Error observing profile", firestoreError ?: error)
+            if (error is CancellationException) throw error
+            Log.w(TAG, "Error observing profile", error)
             emit(null)
         }
         .stateIn(
@@ -104,6 +93,7 @@ class DyeLabViewModel(
 
     fun saveAcademicProfile(
         fullName: String,
+        email: String,
         institution: String,
         departmentCode: String,
         studentId: String,
@@ -112,9 +102,8 @@ class DyeLabViewModel(
     ) {
         viewModelScope.launch {
             val profile = UserProfile(
-                userId = currentUserId,
-                fullName = fullName.ifBlank { initialDisplayName.ifBlank { "Textile Student" } },
-                email = initialEmail,
+                fullName = fullName.ifBlank { "Textile Student" },
+                email = email,
                 institution = institution,
                 departmentCode = departmentCode,
                 studentId = studentId,
@@ -135,7 +124,6 @@ class DyeLabViewModel(
             val nextNumber = (existingTasks.maxOfOrNull { it.taskNumber } ?: 0) + 1
             val defaultName = "Task ${nextNumber.toString().padStart(2, '0')}"
             val draft = RecipeTask(
-                userId = currentUserId,
                 taskNumber = nextNumber,
                 taskName = defaultName,
                 currentStep = 0,
@@ -156,7 +144,7 @@ class DyeLabViewModel(
 
     fun openTask(task: RecipeTask) {
         _activeTask.value = task
-        _saveStatus.value = "Synced"
+        _saveStatus.value = "Saved"
     }
 
     fun renameTask(taskId: String, newName: String) {

@@ -1,7 +1,7 @@
 package com.example.data
 
 import android.content.Context
-import com.example.R
+import android.util.Log
 import com.example.model.AfterTreatmentProcess
 import com.example.model.AfterTreatmentType
 import com.example.model.AuxiliaryRow
@@ -13,422 +13,405 @@ import com.example.model.StockConcentrationMode
 import com.example.model.UserProfile
 import com.example.model.VolumeUnit
 import com.example.model.WeightUnit
-import com.google.firebase.Firebase
-import com.google.firebase.Timestamp
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.auth
-import com.google.firebase.firestore.DocumentSnapshot
-import com.google.firebase.firestore.FieldValue
-import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.FirebaseFirestoreException
-import com.google.firebase.firestore.snapshots
-import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.util.UUID
 
-class DyeLabRepository(
-    private val db: FirebaseFirestore,
-    private val auth: FirebaseAuth = Firebase.auth,
-) {
-    constructor(context: Context) : this(
-        FirebaseFirestore.getInstance(
-            context.applicationContext.getString(R.string.firestore_database_id)
-        )
-    )
+class DyeLabRepository(context: Context) {
 
-    private fun requireUserId(): String {
-        val uid = auth.currentUser?.uid
-        check(!uid.isNullOrBlank()) {
-            "User must be signed in with Google before accessing Firestore."
-        }
-        return uid
+    private val storageDir = File(context.applicationContext.filesDir, "dyelab_store").apply {
+        mkdirs()
     }
+    private val tasksFile = File(storageDir, "tasks.json")
+    private val profileFile = File(storageDir, "profile.json")
+    private val ioMutex = Mutex()
 
-    // --- User Academic Profile ---
+    private val _tasks = MutableStateFlow<List<RecipeTask>>(loadTasksFromDisk())
+    private val _profile = MutableStateFlow<UserProfile?>(loadProfileFromDisk())
 
-    fun observeUserProfile(userId: String): Flow<UserProfile?> = flow {
-        if (userId.isBlank()) {
-            emit(null)
-            return@flow
-        }
-        val path = "users/$userId"
-        emitAll(
-            db.collection("users").document(userId)
-                .snapshots()
-                .map { snapshot ->
-                    if (!snapshot.exists()) null
-                    else snapshot.toObject(
-                        UserProfile::class.java,
-                        DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
-                    )
-                }
-                .catch { error ->
-                    val firestoreError = generateSequence(error) { it.cause }
-                        .filterIsInstance<FirebaseFirestoreException>()
-                        .firstOrNull()
-                    if (firestoreError == null && error is CancellationException) throw error
-                    val toLog = firestoreError ?: (error as? Exception)
-                    if (toLog != null && auth.currentUser?.uid == userId) {
-                        handleFirestoreError(toLog, OperationType.GET, path)
-                    }
-                    throw error
-                }
-        )
-    }
+    fun observeUserProfile(): Flow<UserProfile?> = _profile.asStateFlow()
 
-    suspend fun saveUserProfile(profile: UserProfile): Result<Unit> {
-        var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}"
-        return try {
-            val uid = requireUserId()
-            docPath = "users/$uid"
-            val cleanName = profile.fullName.trim().ifBlank {
-                auth.currentUser?.displayName?.trim()?.ifBlank { "Textile Student" } ?: "Textile Student"
-            }.take(100)
-            val cleanEmail = profile.email.trim().ifBlank { auth.currentUser?.email.orEmpty() }.take(160)
-            val cleanInstitution = profile.institution.trim().take(120)
-            val cleanDept = profile.departmentCode.trim().take(40)
-            val cleanStudentId = profile.studentId.trim().take(60)
-            val cleanBatch = profile.batch.trim().take(40)
-            val cleanRoll = profile.rollNumber.trim().take(40)
+    fun observeTasks(): Flow<List<RecipeTask>> = _tasks.asStateFlow()
 
-            val docRef = db.collection("users").document(uid)
-            val existing = docRef.get().await()
-            if (existing.exists()) {
-                docRef.update(
-                    mapOf(
-                        "fullName" to cleanName,
-                        "email" to cleanEmail,
-                        "institution" to cleanInstitution,
-                        "departmentCode" to cleanDept,
-                        "studentId" to cleanStudentId,
-                        "batch" to cleanBatch,
-                        "rollNumber" to cleanRoll,
-                        "updatedAt" to FieldValue.serverTimestamp(),
-                    )
-                ).await()
-            } else {
-                docRef.set(
-                    mapOf(
-                        "userId" to uid,
-                        "fullName" to cleanName,
-                        "email" to cleanEmail,
-                        "institution" to cleanInstitution,
-                        "departmentCode" to cleanDept,
-                        "studentId" to cleanStudentId,
-                        "batch" to cleanBatch,
-                        "rollNumber" to cleanRoll,
-                        "createdAt" to FieldValue.serverTimestamp(),
-                        "updatedAt" to FieldValue.serverTimestamp(),
-                    )
-                ).await()
+    suspend fun saveUserProfile(profile: UserProfile): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            ioMutex.withLock {
+                val now = System.currentTimeMillis()
+                val existing = _profile.value
+                val sanitized = UserProfile(
+                    id = "local_user",
+                    userId = "local_user",
+                    fullName = profile.fullName.trim().ifBlank { "Lab Researcher" }.take(100),
+                    email = profile.email.trim().take(160),
+                    institution = profile.institution.trim().take(120),
+                    departmentCode = profile.departmentCode.trim().take(40),
+                    studentId = profile.studentId.trim().take(60),
+                    batch = profile.batch.trim().take(40),
+                    rollNumber = profile.rollNumber.trim().take(40),
+                    createdAt = existing?.createdAt ?: now,
+                    updatedAt = now,
+                )
+                writeAtomic(profileFile, sanitized.toJson().toString())
+                _profile.value = sanitized
             }
-            Result.success(Unit)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.WRITE, docPath)
-            Result.failure(e)
         }
     }
 
-    // --- Recipe Tasks ---
-
-    fun observeTasks(userId: String): Flow<List<RecipeTask>> = flow {
-        if (userId.isBlank()) {
-            emit(emptyList())
-            return@flow
-        }
-        val path = "users/$userId/tasks"
-        emitAll(
-            db.collection("users").document(userId).collection("tasks")
-                .snapshots()
-                .map { querySnapshot ->
-                    querySnapshot.documents
-                        .mapNotNull { doc -> doc.toRecipeTask() }
-                        .sortedByDescending { it.updatedAt ?: it.createdAt ?: Timestamp(0, 0) }
-                }
-                .catch { error ->
-                    val firestoreError = generateSequence(error) { it.cause }
-                        .filterIsInstance<FirebaseFirestoreException>()
-                        .firstOrNull()
-                    if (firestoreError == null && error is CancellationException) throw error
-                    val toLog = firestoreError ?: (error as? Exception)
-                    if (toLog != null && auth.currentUser?.uid == userId) {
-                        handleFirestoreError(toLog, OperationType.LIST, path)
-                    }
-                    throw error
-                }
-        )
-    }
-
-    suspend fun createTask(task: RecipeTask): Result<String> {
-        var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/tasks"
-        return try {
-            val uid = requireUserId()
-            val docRef = db.collection("users").document(uid).collection("tasks").document()
-            docPath = docRef.path
-            val payload = task.toCreatePayload(uid)
-            docRef.set(payload).await()
-            Result.success(docRef.id)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.CREATE, docPath)
-            Result.failure(e)
+    suspend fun createTask(task: RecipeTask): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            ioMutex.withLock {
+                val now = System.currentTimeMillis()
+                val newId = UUID.randomUUID().toString()
+                val created = task.copy(
+                    id = newId,
+                    userId = "local_user",
+                    taskNumber = task.taskNumber.coerceIn(1, 999999),
+                    taskName = task.taskName.trim().ifBlank {
+                        "Task ${task.taskNumber.toString().padStart(2, '0')}"
+                    }.take(120),
+                    createdAt = now,
+                    updatedAt = now,
+                )
+                val updatedList = (_tasks.value + created)
+                    .sortedByDescending { it.updatedAt ?: it.createdAt ?: 0L }
+                persistTasksLocked(updatedList)
+                newId
+            }
         }
     }
 
-    suspend fun updateTask(task: RecipeTask): Result<Unit> {
-        var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/tasks/${task.id}"
-        return try {
-            val uid = requireUserId()
+    suspend fun updateTask(task: RecipeTask): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
             require(task.id.isNotBlank()) { "Task ID must not be blank for update." }
-            val docRef = db.collection("users").document(uid).collection("tasks").document(task.id)
-            docPath = docRef.path
-            docRef.update(task.toUpdatePayload()).await()
-            Result.success(Unit)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.UPDATE, docPath)
-            Result.failure(e)
+            ioMutex.withLock {
+                val now = System.currentTimeMillis()
+                val existing = _tasks.value.firstOrNull { it.id == task.id }
+                val updated = task.copy(
+                    taskName = task.taskName.trim().ifBlank {
+                        "Task ${task.taskNumber.toString().padStart(2, '0')}"
+                    }.take(120),
+                    currentStep = task.currentStep.coerceIn(0, 5),
+                    totalFabricWeightGrams = task.totalFabricWeightGrams.coerceIn(0.0, 1_000_000.0),
+                    notes = task.notes.take(1000),
+                    createdAt = existing?.createdAt ?: task.createdAt ?: now,
+                    updatedAt = now,
+                )
+                val nextList = _tasks.value
+                    .map { if (it.id == task.id) updated else it }
+                    .let { list -> if (list.any { it.id == task.id }) list else list + updated }
+                    .sortedByDescending { it.updatedAt ?: it.createdAt ?: 0L }
+                persistTasksLocked(nextList)
+            }
         }
     }
 
-    suspend fun renameTask(taskId: String, newName: String): Result<Unit> {
-        var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/tasks/$taskId"
-        return try {
-            val uid = requireUserId()
+    suspend fun renameTask(taskId: String, newName: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
             require(taskId.isNotBlank()) { "Task ID must not be blank." }
             val sanitized = newName.trim().take(120)
             require(sanitized.isNotEmpty()) { "Task name cannot be empty." }
-            val docRef = db.collection("users").document(uid).collection("tasks").document(taskId)
-            docPath = docRef.path
-            docRef.update(
-                mapOf(
-                    "taskName" to sanitized,
-                    "updatedAt" to FieldValue.serverTimestamp(),
-                )
-            ).await()
-            Result.success(Unit)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.UPDATE, docPath)
-            Result.failure(e)
+            ioMutex.withLock {
+                val now = System.currentTimeMillis()
+                val nextList = _tasks.value
+                    .map { task ->
+                        if (task.id == taskId) task.copy(taskName = sanitized, updatedAt = now) else task
+                    }
+                    .sortedByDescending { it.updatedAt ?: it.createdAt ?: 0L }
+                persistTasksLocked(nextList)
+            }
         }
     }
 
-    suspend fun deleteTask(taskId: String): Result<Unit> {
-        var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/tasks/$taskId"
-        return try {
-            val uid = requireUserId()
+    suspend fun deleteTask(taskId: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
             require(taskId.isNotBlank()) { "Task ID must not be blank." }
-            val docRef = db.collection("users").document(uid).collection("tasks").document(taskId)
-            docPath = docRef.path
-            docRef.delete().await()
-            Result.success(Unit)
-        } catch (e: CancellationException) {
-            throw e
+            ioMutex.withLock {
+                val nextList = _tasks.value.filterNot { it.id == taskId }
+                persistTasksLocked(nextList)
+            }
+        }
+    }
+
+    private fun persistTasksLocked(tasks: List<RecipeTask>) {
+        val array = JSONArray()
+        tasks.forEach { array.put(it.toJson()) }
+        writeAtomic(tasksFile, array.toString())
+        _tasks.value = tasks
+    }
+
+    private fun writeAtomic(target: File, content: String) {
+        val tmp = File(target.parentFile, "${target.name}.tmp")
+        tmp.writeText(content, Charsets.UTF_8)
+        if (!tmp.renameTo(target)) {
+            target.writeText(content, Charsets.UTF_8)
+            tmp.delete()
+        }
+    }
+
+    private fun loadProfileFromDisk(): UserProfile? {
+        if (!profileFile.exists()) return null
+        return try {
+            val obj = JSONObject(profileFile.readText(Charsets.UTF_8))
+            UserProfile(
+                id = obj.optString("id", "local_user"),
+                userId = obj.optString("userId", "local_user"),
+                fullName = obj.optString("fullName", ""),
+                email = obj.optString("email", ""),
+                institution = obj.optString("institution", ""),
+                departmentCode = obj.optString("departmentCode", ""),
+                studentId = obj.optString("studentId", ""),
+                batch = obj.optString("batch", ""),
+                rollNumber = obj.optString("rollNumber", ""),
+                createdAt = obj.optLong("createdAt", 0L).takeIf { it > 0L },
+                updatedAt = obj.optLong("updatedAt", 0L).takeIf { it > 0L },
+            )
         } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.DELETE, docPath)
-            Result.failure(e)
+            Log.w(TAG, "Failed to read local profile", e)
+            null
         }
     }
 
-    // --- 1:1 Serialization Matching firestore.rules (no "id" field, native Maps & Lists) ---
-
-    private fun RecipeTask.toCreatePayload(uid: String): Map<String, Any> =
-        toCommonFields() + mapOf(
-            "userId" to uid,
-            "taskNumber" to taskNumber.coerceIn(1, 999999),
-            "createdAt" to FieldValue.serverTimestamp(),
-            "updatedAt" to FieldValue.serverTimestamp(),
-        )
-
-    private fun RecipeTask.toUpdatePayload(): Map<String, Any> =
-        toCommonFields() + mapOf(
-            "updatedAt" to FieldValue.serverTimestamp(),
-        )
-
-    private fun RecipeTask.toCommonFields(): Map<String, Any> {
-        val validCategory = when (fiberCategory) {
-            "NATURAL", "SYNTHETIC", "BLENDED", "REGENERATED" -> fiberCategory
-            else -> ""
+    private fun loadTasksFromDisk(): List<RecipeTask> {
+        if (!tasksFile.exists()) return emptyList()
+        return try {
+            val arr = JSONArray(tasksFile.readText(Charsets.UTF_8))
+            buildList {
+                for (i in 0 until arr.length()) {
+                    arr.optJSONObject(i)?.let { add(parseTask(it)) }
+                }
+            }.sortedByDescending { it.updatedAt ?: it.createdAt ?: 0L }
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to read local tasks", e)
+            emptyList()
         }
-        return mapOf(
-            "taskName" to taskName.trim().ifBlank { "Task ${taskNumber.toString().padStart(2, '0')}" }.take(120),
-            "currentStep" to currentStep.coerceIn(0, 5),
-            "fiberId" to fiberId.take(80),
-            "fiberName" to fiberName.take(100),
-            "fiberCategory" to validCategory,
-            "blended" to blended,
-            "shadeMode" to shadeMode.name,
-            "shadeName" to shadeName.take(100),
-            "shadeHex" to shadeHex.take(16),
-            "selectedColors" to selectedColors.take(10),
-            "selectedDyeClass" to selectedDyeClass.take(100),
-            "totalFabricWeightGrams" to totalFabricWeightGrams.coerceIn(0.0, 1_000_000.0),
-            "weightDisplayUnit" to weightDisplayUnit.symbol,
-            "volumeDisplayUnit" to volumeDisplayUnit.symbol,
-            "components" to components.take(6).map { it.toMap() },
-            "notes" to notes.take(1000),
-        )
     }
 
-    private fun ComponentRecipe.toMap(): Map<String, Any> = mapOf(
-        "componentId" to componentId,
-        "fiberName" to fiberName,
-        "blendPercentage" to blendPercentage,
-        "recommendedDyeClass" to recommendedDyeClass,
-        "liquorRatio" to liquorRatio,
-        "stockConcentrationMode" to stockConcentrationMode.code,
-        "manualWaterAdjustmentMl" to manualWaterAdjustmentMl,
-        "selectedDyeNames" to selectedDyeNames,
-        "dyes" to dyes.map { it.toMap() },
-        "auxiliaries" to auxiliaries.map { it.toMap() },
-        "afterTreatments" to afterTreatments.map { it.toMap() },
-    )
+    // --- JSON Serialization ---
 
-    private fun DyeRow.toMap(): Map<String, Any> = mapOf(
-        "rowId" to rowId,
-        "name" to name,
-        "dyeClass" to dyeClass,
-        "dyePercent" to dyePercent,
-        "stockPercent" to stockPercent,
-        "unitPricePerKg" to unitPricePerKg,
-        "supplier" to supplier,
-    )
+    private fun UserProfile.toJson(): JSONObject = JSONObject().apply {
+        put("id", id)
+        put("userId", userId)
+        put("fullName", fullName)
+        put("email", email)
+        put("institution", institution)
+        put("departmentCode", departmentCode)
+        put("studentId", studentId)
+        put("batch", batch)
+        put("rollNumber", rollNumber)
+        put("createdAt", createdAt ?: 0L)
+        put("updatedAt", updatedAt ?: 0L)
+    }
 
-    private fun AuxiliaryRow.toMap(): Map<String, Any> = mapOf(
-        "rowId" to rowId,
-        "name" to name,
-        "dosageGpl" to dosageGpl,
-        "stockPercent" to stockPercent,
-        "solidDirectAddition" to solidDirectAddition,
-    )
+    private fun RecipeTask.toJson(): JSONObject = JSONObject().apply {
+        put("id", id)
+        put("userId", userId)
+        put("taskNumber", taskNumber)
+        put("taskName", taskName)
+        put("currentStep", currentStep)
+        put("fiberId", fiberId)
+        put("fiberName", fiberName)
+        put("fiberCategory", fiberCategory)
+        put("blended", blended)
+        put("shadeMode", shadeMode.name)
+        put("shadeName", shadeName)
+        put("shadeHex", shadeHex)
+        put("selectedColors", JSONArray(selectedColors))
+        put("selectedDyeClass", selectedDyeClass)
+        put("totalFabricWeightGrams", totalFabricWeightGrams)
+        put("weightDisplayUnit", weightDisplayUnit.symbol)
+        put("volumeDisplayUnit", volumeDisplayUnit.symbol)
+        put("components", JSONArray().apply { components.forEach { put(it.toJson()) } })
+        put("notes", notes)
+        put("createdAt", createdAt ?: 0L)
+        put("updatedAt", updatedAt ?: 0L)
+    }
 
-    private fun AfterTreatmentProcess.toMap(): Map<String, Any> = mapOf(
-        "processType" to processType.code,
-        "liquorRatio" to liquorRatio,
-        "manualWaterAdjustmentMl" to manualWaterAdjustmentMl,
-        "chemicals" to chemicals.map { it.toMap() },
-    )
+    private fun ComponentRecipe.toJson(): JSONObject = JSONObject().apply {
+        put("componentId", componentId)
+        put("fiberName", fiberName)
+        put("blendPercentage", blendPercentage)
+        put("recommendedDyeClass", recommendedDyeClass)
+        put("liquorRatio", liquorRatio)
+        put("stockConcentrationMode", stockConcentrationMode.code)
+        put("manualWaterAdjustmentMl", manualWaterAdjustmentMl)
+        put("selectedDyeNames", JSONArray(selectedDyeNames))
+        put("dyes", JSONArray().apply { dyes.forEach { put(it.toJson()) } })
+        put("auxiliaries", JSONArray().apply { auxiliaries.forEach { put(it.toJson()) } })
+        put("afterTreatments", JSONArray().apply { afterTreatments.forEach { put(it.toJson()) } })
+    }
 
-    // --- Safe Deserialization with Number Coercion & ESTIMATE Server Timestamps ---
+    private fun DyeRow.toJson(): JSONObject = JSONObject().apply {
+        put("rowId", rowId)
+        put("name", name)
+        put("dyeClass", dyeClass)
+        put("dyePercent", dyePercent)
+        put("stockPercent", stockPercent)
+        put("unitPricePerKg", unitPricePerKg)
+        put("supplier", supplier)
+    }
 
-    @Suppress("UNCHECKED_CAST")
-    private fun DocumentSnapshot.toRecipeTask(): RecipeTask? {
-        val data = data ?: return null
-        val createdAt = getTimestamp("createdAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
-        val updatedAt = getTimestamp("updatedAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+    private fun AuxiliaryRow.toJson(): JSONObject = JSONObject().apply {
+        put("rowId", rowId)
+        put("name", name)
+        put("dosageGpl", dosageGpl)
+        put("stockPercent", stockPercent)
+        put("solidDirectAddition", solidDirectAddition)
+    }
 
-        val selectedColors = (data["selectedColors"] as? List<*>)
-            ?.mapNotNull { it as? String }
-            ?: emptyList()
+    private fun AfterTreatmentProcess.toJson(): JSONObject = JSONObject().apply {
+        put("processType", processType.code)
+        put("liquorRatio", liquorRatio)
+        put("manualWaterAdjustmentMl", manualWaterAdjustmentMl)
+        put("chemicals", JSONArray().apply { chemicals.forEach { put(it.toJson()) } })
+    }
 
-        val rawComponents = (data["components"] as? List<*>)
-            ?.mapNotNull { it as? Map<String, Any?> }
-            ?: emptyList()
+    // --- JSON Deserialization ---
 
-        val components = rawComponents.map { map -> parseComponent(map) }
-
-        val shadeModeRaw = data["shadeMode"] as? String ?: "SOLID"
+    private fun parseTask(obj: JSONObject): RecipeTask {
+        val colorsArr = obj.optJSONArray("selectedColors")
+        val selectedColors = buildList {
+            if (colorsArr != null) {
+                for (i in 0 until colorsArr.length()) {
+                    val v = colorsArr.optString(i, "")
+                    if (v.isNotEmpty()) add(v)
+                }
+            }
+        }
+        val compArr = obj.optJSONArray("components")
+        val components = buildList {
+            if (compArr != null) {
+                for (i in 0 until compArr.length()) {
+                    compArr.optJSONObject(i)?.let { add(parseComponent(it)) }
+                }
+            }
+        }
+        val shadeModeRaw = obj.optString("shadeMode", "SOLID")
         val shadeMode = ShadeMode.entries.firstOrNull { it.name == shadeModeRaw } ?: ShadeMode.SOLID
 
         return RecipeTask(
-            id = id,
-            userId = data["userId"] as? String ?: "",
-            taskNumber = (data["taskNumber"] as? Number)?.toInt() ?: 1,
-            taskName = data["taskName"] as? String ?: "Task 01",
-            currentStep = (data["currentStep"] as? Number)?.toInt() ?: 0,
-            fiberId = data["fiberId"] as? String ?: "",
-            fiberName = data["fiberName"] as? String ?: "",
-            fiberCategory = data["fiberCategory"] as? String ?: "",
-            blended = data["blended"] as? Boolean ?: false,
+            id = obj.optString("id", UUID.randomUUID().toString()),
+            userId = obj.optString("userId", "local_user"),
+            taskNumber = obj.optInt("taskNumber", 1),
+            taskName = obj.optString("taskName", "Task 01"),
+            currentStep = obj.optInt("currentStep", 0),
+            fiberId = obj.optString("fiberId", ""),
+            fiberName = obj.optString("fiberName", ""),
+            fiberCategory = obj.optString("fiberCategory", ""),
+            blended = obj.optBoolean("blended", false),
             shadeMode = shadeMode,
-            shadeName = data["shadeName"] as? String ?: "",
-            shadeHex = data["shadeHex"] as? String ?: "#006A4E",
+            shadeName = obj.optString("shadeName", ""),
+            shadeHex = obj.optString("shadeHex", "#006A4E"),
             selectedColors = selectedColors,
-            selectedDyeClass = data["selectedDyeClass"] as? String ?: "",
-            totalFabricWeightGrams = (data["totalFabricWeightGrams"] as? Number)?.toDouble() ?: 10.0,
-            weightDisplayUnit = WeightUnit.fromSymbol(data["weightDisplayUnit"] as? String ?: "g"),
-            volumeDisplayUnit = VolumeUnit.fromSymbol(data["volumeDisplayUnit"] as? String ?: "mL"),
+            selectedDyeClass = obj.optString("selectedDyeClass", ""),
+            totalFabricWeightGrams = obj.optDouble("totalFabricWeightGrams", 10.0),
+            weightDisplayUnit = WeightUnit.fromSymbol(obj.optString("weightDisplayUnit", "g")),
+            volumeDisplayUnit = VolumeUnit.fromSymbol(obj.optString("volumeDisplayUnit", "mL")),
             components = components,
-            notes = data["notes"] as? String ?: "",
-            createdAt = createdAt,
-            updatedAt = updatedAt,
+            notes = obj.optString("notes", ""),
+            createdAt = obj.optLong("createdAt", 0L).takeIf { it > 0L },
+            updatedAt = obj.optLong("updatedAt", 0L).takeIf { it > 0L },
         )
     }
 
-    @Suppress("UNCHECKED_CAST")
-    private fun parseComponent(map: Map<String, Any?>): ComponentRecipe {
-        val dyes = (map["dyes"] as? List<*>)
-            ?.mapNotNull { it as? Map<String, Any?> }
-            ?.map { d ->
-                DyeRow(
-                    rowId = d["rowId"] as? String ?: "d",
-                    name = d["name"] as? String ?: "",
-                    dyeClass = d["dyeClass"] as? String ?: "",
-                    dyePercent = (d["dyePercent"] as? Number)?.toDouble() ?: 1.0,
-                    stockPercent = (d["stockPercent"] as? Number)?.toDouble() ?: 1.0,
-                    unitPricePerKg = (d["unitPricePerKg"] as? Number)?.toDouble() ?: 0.0,
-                    supplier = d["supplier"] as? String ?: "",
-                )
-            } ?: emptyList()
-
-        val auxiliaries = (map["auxiliaries"] as? List<*>)
-            ?.mapNotNull { it as? Map<String, Any?> }
-            ?.map { a -> parseAuxiliary(a) }
-            ?: emptyList()
-
-        val afterTreatments = (map["afterTreatments"] as? List<*>)
-            ?.mapNotNull { it as? Map<String, Any?> }
-            ?.mapNotNull { at ->
-                val type = AfterTreatmentType.fromCode(at["processType"] as? String ?: "")
-                    ?: return@mapNotNull null
-                val chems = (at["chemicals"] as? List<*>)
-                    ?.mapNotNull { it as? Map<String, Any?> }
-                    ?.map { parseAuxiliary(it) }
-                    ?: emptyList()
-                AfterTreatmentProcess(
-                    processType = type,
-                    liquorRatio = (at["liquorRatio"] as? Number)?.toDouble() ?: 10.0,
-                    manualWaterAdjustmentMl = (at["manualWaterAdjustmentMl"] as? Number)?.toDouble() ?: 0.0,
-                    chemicals = chems,
-                )
-            } ?: emptyList()
-
-        val selectedDyes = (map["selectedDyeNames"] as? List<*>)
-            ?.mapNotNull { it as? String }
-            ?: emptyList()
-
+    private fun parseComponent(obj: JSONObject): ComponentRecipe {
+        val selectedNamesArr = obj.optJSONArray("selectedDyeNames")
+        val selectedNames = buildList {
+            if (selectedNamesArr != null) {
+                for (i in 0 until selectedNamesArr.length()) {
+                    val v = selectedNamesArr.optString(i, "")
+                    if (v.isNotEmpty()) add(v)
+                }
+            }
+        }
+        val dyesArr = obj.optJSONArray("dyes")
+        val dyes = buildList {
+            if (dyesArr != null) {
+                for (i in 0 until dyesArr.length()) {
+                    dyesArr.optJSONObject(i)?.let { d ->
+                        add(
+                            DyeRow(
+                                rowId = d.optString("rowId", "d$i"),
+                                name = d.optString("name", ""),
+                                dyeClass = d.optString("dyeClass", ""),
+                                dyePercent = d.optDouble("dyePercent", 1.0),
+                                stockPercent = d.optDouble("stockPercent", 1.0),
+                                unitPricePerKg = d.optDouble("unitPricePerKg", 0.0),
+                                supplier = d.optString("supplier", ""),
+                            )
+                        )
+                    }
+                }
+            }
+        }
+        val auxArr = obj.optJSONArray("auxiliaries")
+        val auxiliaries = buildList {
+            if (auxArr != null) {
+                for (i in 0 until auxArr.length()) {
+                    auxArr.optJSONObject(i)?.let { add(parseAuxiliary(it)) }
+                }
+            }
+        }
+        val atArr = obj.optJSONArray("afterTreatments")
+        val afterTreatments = buildList {
+            if (atArr != null) {
+                for (i in 0 until atArr.length()) {
+                    atArr.optJSONObject(i)?.let { at ->
+                        val type = AfterTreatmentType.fromCode(at.optString("processType", ""))
+                            ?: return@let
+                        val chemsArr = at.optJSONArray("chemicals")
+                        val chems = buildList {
+                            if (chemsArr != null) {
+                                for (j in 0 until chemsArr.length()) {
+                                    chemsArr.optJSONObject(j)?.let { add(parseAuxiliary(it)) }
+                                }
+                            }
+                        }
+                        add(
+                            AfterTreatmentProcess(
+                                processType = type,
+                                liquorRatio = at.optDouble("liquorRatio", 10.0),
+                                manualWaterAdjustmentMl = at.optDouble("manualWaterAdjustmentMl", 0.0),
+                                chemicals = chems,
+                            )
+                        )
+                    }
+                }
+            }
+        }
         return ComponentRecipe(
-            componentId = map["componentId"] as? String ?: "c1",
-            fiberName = map["fiberName"] as? String ?: "Cotton",
-            blendPercentage = (map["blendPercentage"] as? Number)?.toDouble() ?: 100.0,
-            recommendedDyeClass = map["recommendedDyeClass"] as? String ?: "Reactive Dyes",
-            liquorRatio = (map["liquorRatio"] as? Number)?.toDouble() ?: 10.0,
+            componentId = obj.optString("componentId", "c1"),
+            fiberName = obj.optString("fiberName", "Cotton"),
+            blendPercentage = obj.optDouble("blendPercentage", 100.0),
+            recommendedDyeClass = obj.optString("recommendedDyeClass", "Reactive Dyes"),
+            liquorRatio = obj.optDouble("liquorRatio", 10.0),
             stockConcentrationMode = StockConcentrationMode.fromCode(
-                map["stockConcentrationMode"] as? String ?: "PERCENT_WV"
+                obj.optString("stockConcentrationMode", "PERCENT_WV")
             ),
-            manualWaterAdjustmentMl = (map["manualWaterAdjustmentMl"] as? Number)?.toDouble() ?: 0.0,
-            selectedDyeNames = selectedDyes,
+            manualWaterAdjustmentMl = obj.optDouble("manualWaterAdjustmentMl", 0.0),
+            selectedDyeNames = selectedNames,
             dyes = dyes,
             auxiliaries = auxiliaries,
             afterTreatments = afterTreatments,
         )
     }
 
-    private fun parseAuxiliary(a: Map<String, Any?>): AuxiliaryRow = AuxiliaryRow(
-        rowId = a["rowId"] as? String ?: "a",
-        name = a["name"] as? String ?: "",
-        dosageGpl = (a["dosageGpl"] as? Number)?.toDouble() ?: 1.0,
-        stockPercent = (a["stockPercent"] as? Number)?.toDouble() ?: 5.0,
-        solidDirectAddition = a["solidDirectAddition"] as? Boolean ?: false,
+    private fun parseAuxiliary(a: JSONObject): AuxiliaryRow = AuxiliaryRow(
+        rowId = a.optString("rowId", "a"),
+        name = a.optString("name", ""),
+        dosageGpl = a.optDouble("dosageGpl", 1.0),
+        stockPercent = a.optDouble("stockPercent", 5.0),
+        solidDirectAddition = a.optBoolean("solidDirectAddition", false),
     )
+
+    private companion object {
+        const val TAG = "DyeLabRepo"
+    }
 }

@@ -1,10 +1,5 @@
 package com.example.model
 
-import androidx.annotation.Keep
-import com.google.firebase.Timestamp
-import com.google.firebase.firestore.DocumentId
-import com.google.firebase.firestore.IgnoreExtraProperties
-import com.google.firebase.firestore.ServerTimestamp
 import java.util.UUID
 
 enum class FiberCategory(val displayTitle: String, val subtitle: String) {
@@ -193,11 +188,9 @@ data class ComponentRecipe(
     val afterTreatments: List<AfterTreatmentProcess> = emptyList(),
 )
 
-@Keep
-@IgnoreExtraProperties
 data class UserProfile(
-    @DocumentId val id: String = "",
-    val userId: String = "",
+    val id: String = "local_user",
+    val userId: String = "local_user",
     val fullName: String = "",
     val email: String = "",
     val institution: String = "",
@@ -205,13 +198,13 @@ data class UserProfile(
     val studentId: String = "",
     val batch: String = "",
     val rollNumber: String = "",
-    @ServerTimestamp val createdAt: Timestamp? = null,
-    @ServerTimestamp val updatedAt: Timestamp? = null,
+    val createdAt: Long? = null,
+    val updatedAt: Long? = null,
 )
 
 data class RecipeTask(
     val id: String = "",
-    val userId: String = "",
+    val userId: String = "local_user",
     val taskNumber: Int = 1,
     val taskName: String = "Task 01",
     val currentStep: Int = 0,
@@ -229,8 +222,8 @@ data class RecipeTask(
     val volumeDisplayUnit: VolumeUnit = VolumeUnit.MILLILITERS,
     val components: List<ComponentRecipe> = emptyList(),
     val notes: String = "",
-    val createdAt: Timestamp? = null,
-    val updatedAt: Timestamp? = null,
+    val createdAt: Long? = null,
+    val updatedAt: Long? = null,
 )
 
 sealed interface UiState<out T> {

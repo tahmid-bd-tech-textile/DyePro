@@ -43,7 +43,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.credentials.CredentialManager
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -52,15 +51,11 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.example.R
 import com.example.data.DyeLabRepository
 import com.example.data.ThemePreferencesRepository
-import com.example.data.authStateFlow
-import com.example.data.signOutUser
 import com.example.domain.RecipeCalculator
 import com.example.ui.components.WorkflowStepperBar
 import com.example.ui.screens.AcademicProfileDialog
-import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.Page01FiberSelectionScreen
 import com.example.ui.screens.Page02ShadeSelectionScreen
@@ -69,9 +64,6 @@ import com.example.ui.screens.Page04RecipeCalculationScreen
 import com.example.ui.screens.Page05AfterTreatmentScreen
 import com.example.ui.screens.Page06ReportSummaryScreen
 import com.example.ui.theme.DyeLabTheme
-import com.google.firebase.Firebase
-import com.google.firebase.auth.auth
-import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.launch
 
 const val ROUTE_DASHBOARD = "dashboard"
@@ -86,59 +78,29 @@ fun DyeLabApp() {
     val systemDark = isSystemInDarkTheme()
     val isDarkTheme = savedDarkPref ?: systemDark
 
-    val auth = Firebase.auth
-    val currentUser by auth.authStateFlow().collectAsStateWithLifecycle(initialValue = auth.currentUser)
-
     DyeLabTheme(darkTheme = isDarkTheme) {
-        val user = currentUser
-        if (user == null) {
-            AuthScreen(onAuthSuccess = {})
-        } else {
-            val uid = user.uid
-            key(uid) {
-                AuthenticatedDyeLabShell(
-                    currentUserId = uid,
-                    displayName = user.displayName.orEmpty(),
-                    email = user.email.orEmpty(),
-                    isDarkTheme = isDarkTheme,
-                    onToggleTheme = {
-                        scope.launch { themeRepo.setDarkMode(!isDarkTheme) }
-                    },
-                )
-            }
-        }
+        DyeLabWorkspaceShell(
+            isDarkTheme = isDarkTheme,
+            onToggleTheme = {
+                scope.launch { themeRepo.setDarkMode(!isDarkTheme) }
+            },
+        )
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AuthenticatedDyeLabShell(
-    currentUserId: String,
-    displayName: String,
-    email: String,
+private fun DyeLabWorkspaceShell(
     isDarkTheme: Boolean,
     onToggleTheme: () -> Unit,
 ) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) { CredentialManager.create(context) }
-
-    // Parameterized ViewModel keyed by currentUserId with custom Firestore database ID
     val viewModel: DyeLabViewModel = viewModel(
-        key = currentUserId,
         factory = viewModelFactory {
             initializer {
                 val app = checkNotNull(this[APPLICATION_KEY]) {
                     "APPLICATION_KEY missing from CreationExtras"
                 }
-                val databaseId = app.getString(R.string.firestore_database_id)
-                val db = FirebaseFirestore.getInstance(databaseId)
-                DyeLabViewModel(
-                    repository = DyeLabRepository(db),
-                    currentUserId = currentUserId,
-                    initialDisplayName = displayName,
-                    initialEmail = email,
-                )
+                DyeLabViewModel(repository = DyeLabRepository(app))
             }
         }
     )
@@ -171,14 +133,9 @@ private fun AuthenticatedDyeLabShell(
                 DashboardScreen(
                     tasksState = tasksState,
                     profile = profile,
-                    fallbackDisplayName = displayName,
                     isDarkTheme = isDarkTheme,
                     onToggleTheme = onToggleTheme,
                     onOpenProfile = { showProfileDialog = true },
-                    onSignOut = {
-                        viewModel.forceSaveNow()
-                        signOutUser(credentialManager, scope)
-                    },
                     onCreateNewTask = {
                         viewModel.createNewTask {
                             navController.navigate(ROUTE_WORKFLOW)
@@ -386,11 +343,9 @@ private fun AuthenticatedDyeLabShell(
     if (showProfileDialog) {
         AcademicProfileDialog(
             currentProfile = profile,
-            defaultName = displayName,
-            defaultEmail = email,
             onDismiss = { showProfileDialog = false },
-            onSave = { fullName, inst, dept, sid, batch, roll ->
-                viewModel.saveAcademicProfile(fullName, inst, dept, sid, batch, roll)
+            onSave = { fullName, email, inst, dept, sid, batch, roll ->
+                viewModel.saveAcademicProfile(fullName, email, inst, dept, sid, batch, roll)
             }
         )
     }
