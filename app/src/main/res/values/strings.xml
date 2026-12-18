@@ -1,0 +1,20 @@
+<resources>
+    <string name="app_name">DyeLab</string>
+    <string name="app_tagline">Textile Dyeing Laboratory Recipe Calculator</string>
+    <string name="sign_in_google">Continue with Google</string>
+    <string name="dashboard_title">Lab Workspace</string>
+    <string name="new_task_cta">New Recipe Task</string>
+    <string name="empty_dashboard_title">No Dyeing Tasks Yet</string>
+    <string name="empty_dashboard_subtitle">Start a new laboratory recipe task to calculate liquor ratios, dye stock volumes, auxiliaries, and after-treatments in under two minutes.</string>
+    <string name="action_sign_out">Sign Out</string>
+    <string name="action_profile">Student Profile</string>
+    <string name="action_save">Save</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_next">Continue</string>
+    <string name="action_back">Back</string>
+    <string name="export_pdf">Export A4 PDF</string>
+    <string name="export_docx">Export Word (.docx)</string>
+    <string name="export_xlsx">Export Excel (.xlsx)</string>
+    <string name="export_print">Print A4 Report</string>
+</resources>

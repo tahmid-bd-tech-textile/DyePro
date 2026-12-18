@@ -1,0 +1,92 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated textile engineering student or lab practitioner profile.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID owning this profile." },
+        "fullName": { "type": "string", "description": "Student or practitioner full name." },
+        "email": { "type": "string", "description": "Google account email address." },
+        "institution": { "type": "string", "description": "University or textile laboratory name." },
+        "departmentCode": { "type": "string", "description": "Textile department code (e.g., WPE, TE)." },
+        "studentId": { "type": "string", "description": "Flexible university student ID format." },
+        "batch": { "type": "string", "description": "Academic batch identifier." },
+        "rollNumber": { "type": "string", "description": "Class or lab roll number." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "userId",
+        "fullName",
+        "email",
+        "institution",
+        "departmentCode",
+        "studentId",
+        "batch",
+        "rollNumber",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RecipeTask": {
+      "title": "RecipeTask",
+      "description": "Complete textile dyeing laboratory recipe task with independent blend components and after-treatment processes.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID owning this task." },
+        "taskNumber": { "type": "integer", "description": "Sequential task number (Task 01, Task 02, ...)." },
+        "taskName": { "type": "string", "description": "Editable task display name." },
+        "currentStep": { "type": "integer", "description": "Active workflow page index (0..5)." },
+        "fiberId": { "type": "string", "description": "Selected fiber or blend identifier." },
+        "fiberName": { "type": "string", "description": "Selected fiber or blend display name." },
+        "fiberCategory": { "type": "string", "enum": ["", "NATURAL", "SYNTHETIC", "BLENDED", "REGENERATED"] },
+        "blended": { "type": "boolean", "description": "True when fabric has multiple fiber components." },
+        "shadeMode": { "type": "string", "enum": ["SOLID", "COMBINED", "CUSTOM"] },
+        "shadeName": { "type": "string", "description": "Selected or custom shade name." },
+        "shadeHex": { "type": "string", "description": "Hex swatch color string (#RRGGBB)." },
+        "selectedColors": { "type": "array", "description": "List of selected base color names." },
+        "selectedDyeClass": { "type": "string", "description": "Primary dye class summary for the task." },
+        "totalFabricWeightGrams": { "type": "number", "description": "Canonical fabric sample weight in grams." },
+        "weightDisplayUnit": { "type": "string", "enum": ["g", "kg", "mg"] },
+        "volumeDisplayUnit": { "type": "string", "enum": ["mL", "L"] },
+        "components": { "type": "array", "description": "Independent fiber component recipe workspaces (dyes, auxiliaries, liquor, after-treatments)." },
+        "notes": { "type": "string", "description": "Optional lab notes." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "userId",
+        "taskNumber",
+        "taskName",
+        "currentStep",
+        "fiberId",
+        "fiberName",
+        "fiberCategory",
+        "blended",
+        "shadeMode",
+        "shadeName",
+        "shadeHex",
+        "selectedColors",
+        "selectedDyeClass",
+        "totalFabricWeightGrams",
+        "weightDisplayUnit",
+        "volumeDisplayUnit",
+        "components",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private academic profile document owned strictly by the authenticated user."
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/RecipeTask" },
+      "description": "User-scoped dyeing laboratory recipe tasks."
+    }
+  }
+}

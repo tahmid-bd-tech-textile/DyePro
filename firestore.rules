@@ -1,0 +1,143 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 100 &&
+        data.email is string && data.email.size() <= 160 &&
+        data.institution is string && data.institution.size() <= 120 &&
+        data.departmentCode is string && data.departmentCode.size() <= 40 &&
+        data.studentId is string && data.studentId.size() <= 60 &&
+        data.batch is string && data.batch.size() <= 40 &&
+        data.rollNumber is string && data.rollNumber.size() <= 40 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidRecipeTask(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.taskNumber is int && data.taskNumber >= 1 && data.taskNumber <= 999999 &&
+        data.taskName is string && data.taskName.size() >= 1 && data.taskName.size() <= 120 &&
+        data.currentStep is int && data.currentStep >= 0 && data.currentStep <= 5 &&
+        data.fiberId is string && data.fiberId.size() <= 80 &&
+        data.fiberName is string && data.fiberName.size() <= 100 &&
+        data.fiberCategory in ['', 'NATURAL', 'SYNTHETIC', 'BLENDED', 'REGENERATED'] &&
+        data.blended is bool &&
+        data.shadeMode in ['SOLID', 'COMBINED', 'CUSTOM'] &&
+        data.shadeName is string && data.shadeName.size() <= 100 &&
+        data.shadeHex is string && data.shadeHex.size() <= 16 &&
+        data.selectedColors is list && data.selectedColors.size() <= 10 &&
+        (data.selectedColors.size() == 0 || data.selectedColors[0] is string) &&
+        data.selectedDyeClass is string && data.selectedDyeClass.size() <= 100 &&
+        data.totalFabricWeightGrams is number &&
+        data.totalFabricWeightGrams >= 0 && data.totalFabricWeightGrams <= 1000000 &&
+        data.weightDisplayUnit in ['g', 'kg', 'mg'] &&
+        data.volumeDisplayUnit in ['mL', 'L'] &&
+        data.components is list && data.components.size() <= 6 &&
+        (data.components.size() == 0 || data.components[0] is map) &&
+        data.notes is string && data.notes.size() <= 1000 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        incoming().keys().hasAll([
+          'userId', 'fullName', 'email', 'institution', 'departmentCode',
+          'studentId', 'batch', 'rollNumber', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'fullName', 'email', 'institution', 'departmentCode',
+          'studentId', 'batch', 'rollNumber', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidUserProfile(incoming(), userId);
+
+      allow update: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'fullName', 'email', 'institution', 'departmentCode',
+          'studentId', 'batch', 'rollNumber', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      match /tasks/{taskId} {
+        allow get: if isValidId(userId) && isValidId(taskId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+
+        allow create: if isValidId(userId) &&
+          isValidId(taskId) &&
+          isOwner(userId) &&
+          incoming().keys().hasAll([
+            'userId', 'taskNumber', 'taskName', 'currentStep', 'fiberId', 'fiberName',
+            'fiberCategory', 'blended', 'shadeMode', 'shadeName', 'shadeHex',
+            'selectedColors', 'selectedDyeClass', 'totalFabricWeightGrams',
+            'weightDisplayUnit', 'volumeDisplayUnit', 'components', 'notes',
+            'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'taskNumber', 'taskName', 'currentStep', 'fiberId', 'fiberName',
+            'fiberCategory', 'blended', 'shadeMode', 'shadeName', 'shadeHex',
+            'selectedColors', 'selectedDyeClass', 'totalFabricWeightGrams',
+            'weightDisplayUnit', 'volumeDisplayUnit', 'components', 'notes',
+            'createdAt', 'updatedAt'
+          ]) &&
+          isValidRecipeTask(incoming(), userId);
+
+        allow update: if isValidId(userId) &&
+          isValidId(taskId) &&
+          isOwner(userId) &&
+          isValidRecipeTask(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          (
+            // Action: Rename Task
+            incoming().diff(existing()).affectedKeys().hasOnly(['taskName', 'updatedAt']) ||
+            // Action: Save Full Recipe Progress
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'taskName', 'currentStep', 'fiberId', 'fiberName', 'fiberCategory',
+              'blended', 'shadeMode', 'shadeName', 'shadeHex', 'selectedColors',
+              'selectedDyeClass', 'totalFabricWeightGrams', 'weightDisplayUnit',
+              'volumeDisplayUnit', 'components', 'notes', 'updatedAt'
+            ])
+          );
+
+        allow delete: if isValidId(userId) && isValidId(taskId) && isOwner(userId);
+      }
+    }
+  }
+}
