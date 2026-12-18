@@ -23,9 +23,9 @@ import org.robolectric.annotation.Config
 class ReportExporterRobolectricTest {
 
     @Test
-    fun appNameMatchesDyeLab() {
+    fun appNameMatchesDyePro() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        assertEquals("DyeLab", context.getString(R.string.app_name))
+        assertEquals("DyePro", context.getString(R.string.app_name))
     }
 
     @Test

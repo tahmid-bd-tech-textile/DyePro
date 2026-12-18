@@ -84,8 +84,8 @@ fun Page01FiberSelectionScreen(
     Column(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -116,6 +116,7 @@ fun Page01FiberSelectionScreen(
                         }
                     },
                     singleLine = true,
+                    shape = MaterialTheme.shapes.medium,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("fiber_search_input"),
@@ -213,14 +214,14 @@ fun Page01FiberSelectionScreen(
 
         // Bottom Continue Bar
         Surface(
-            shadowElevation = 6.dp,
-            color = MaterialTheme.colorScheme.surface,
+            shadowElevation = 2.dp,
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -240,7 +241,7 @@ fun Page01FiberSelectionScreen(
                 Button(
                     onClick = onProceedNext,
                     enabled = selectedFiberId.isNotBlank(),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.testTag("page01_continue_button")
                 ) {
                     Text("Next: Shade")
@@ -258,13 +259,13 @@ private fun FiberOptionCard(
 ) {
     Card(
         onClick = onSelect,
-        shape = MaterialTheme.shapes.medium,
+        shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(
-            containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+            containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
             else MaterialTheme.colorScheme.surface
         ),
         border = BorderStroke(
-            width = if (isSelected) 2.dp else 1.dp,
+            width = if (isSelected) 1.5.dp else 1.dp,
             color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
         ),
         modifier = Modifier
@@ -274,9 +275,9 @@ private fun FiberOptionCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
+                .padding(16.dp),
             verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Surface(
                 shape = RoundedCornerShape(12.dp),

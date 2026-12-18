@@ -86,7 +86,11 @@ fun Page03DyeSelectionScreen(
 
     Column(modifier = Modifier.fillMaxSize()) {
         if (task.blended && task.components.size > 1) {
-            PrimaryScrollableTabRow(selectedTabIndex = safeCompIdx, edgePadding = 16.dp) {
+            PrimaryScrollableTabRow(
+                selectedTabIndex = safeCompIdx,
+                edgePadding = 16.dp,
+                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+            ) {
                 task.components.forEachIndexed { idx, comp ->
                     Tab(
                         selected = idx == safeCompIdx,
@@ -102,8 +106,8 @@ fun Page03DyeSelectionScreen(
 
         LazyColumn(
             modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -199,20 +203,23 @@ fun Page03DyeSelectionScreen(
             item { Spacer(modifier = Modifier.height(12.dp)) }
         }
 
-        Surface(shadowElevation = 6.dp, color = MaterialTheme.colorScheme.surface) {
+        Surface(
+            shadowElevation = 2.dp,
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+        ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                OutlinedButton(onClick = onBack, shape = RoundedCornerShape(12.dp)) {
+                OutlinedButton(onClick = onBack, shape = RoundedCornerShape(14.dp)) {
                     Text("Back")
                 }
                 Button(
                     onClick = onProceedNext,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.testTag("page03_continue_button")
                 ) {
                     Text("Next: Recipe Calc")
@@ -238,14 +245,14 @@ private fun DyeRecommendationCard(
             else MaterialTheme.colorScheme.surface
         ),
         border = BorderStroke(
-            if (isSelected) 2.dp else 1.dp,
+            if (isSelected) 1.5.dp else 1.dp,
             if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
         ),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("dye_card_${dye.id}"),
     ) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,

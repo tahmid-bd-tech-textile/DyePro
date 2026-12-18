@@ -94,24 +94,14 @@ class DyeLabViewModel(
     fun saveAcademicProfile(
         fullName: String,
         email: String,
-        institution: String,
-        departmentCode: String,
-        studentId: String,
-        batch: String,
-        rollNumber: String,
     ) {
         viewModelScope.launch {
             val profile = UserProfile(
-                fullName = fullName.ifBlank { "Textile Student" },
+                fullName = fullName.ifBlank { "DyePro User" },
                 email = email,
-                institution = institution,
-                departmentCode = departmentCode,
-                studentId = studentId,
-                batch = batch,
-                rollNumber = rollNumber,
             )
             repository.saveUserProfile(profile)
-                .onSuccess { _snackbarMessage.value = "University profile saved." }
+                .onSuccess { _snackbarMessage.value = "Profile saved." }
                 .onFailure { _snackbarMessage.value = "Could not save profile: ${it.localizedMessage}" }
         }
     }
@@ -453,6 +443,19 @@ class DyeLabViewModel(
         }
     }
 
+    fun reorderDyes(componentIndex: Int, fromIndex: Int, toIndex: Int) {
+        mutateComponent(componentIndex) { comp ->
+            if (fromIndex !in comp.dyes.indices || toIndex !in comp.dyes.indices || fromIndex == toIndex) {
+                return@mutateComponent comp
+            }
+            val reordered = comp.dyes.toMutableList().apply {
+                val moved = removeAt(fromIndex)
+                add(toIndex, moved)
+            }
+            comp.copy(dyes = reordered)
+        }
+    }
+
     fun addAuxiliaryRow(componentIndex: Int) {
         mutateComponent(componentIndex) { comp ->
             comp.copy(
@@ -475,6 +478,19 @@ class DyeLabViewModel(
     fun updateAuxiliaryRow(componentIndex: Int, updatedRow: AuxiliaryRow) {
         mutateComponent(componentIndex) { comp ->
             comp.copy(auxiliaries = comp.auxiliaries.map { if (it.rowId == updatedRow.rowId) updatedRow else it })
+        }
+    }
+
+    fun reorderAuxiliaries(componentIndex: Int, fromIndex: Int, toIndex: Int) {
+        mutateComponent(componentIndex) { comp ->
+            if (fromIndex !in comp.auxiliaries.indices || toIndex !in comp.auxiliaries.indices || fromIndex == toIndex) {
+                return@mutateComponent comp
+            }
+            val reordered = comp.auxiliaries.toMutableList().apply {
+                val moved = removeAt(fromIndex)
+                add(toIndex, moved)
+            }
+            comp.copy(auxiliaries = reordered)
         }
     }
 
@@ -556,6 +572,24 @@ class DyeLabViewModel(
         }
     }
 
+    fun reorderAfterTreatmentChemicals(
+        componentIndex: Int,
+        type: AfterTreatmentType,
+        fromIndex: Int,
+        toIndex: Int,
+    ) {
+        mutateAfterTreatment(componentIndex, type) { proc ->
+            if (fromIndex !in proc.chemicals.indices || toIndex !in proc.chemicals.indices || fromIndex == toIndex) {
+                return@mutateAfterTreatment proc
+            }
+            val reordered = proc.chemicals.toMutableList().apply {
+                val moved = removeAt(fromIndex)
+                add(toIndex, moved)
+            }
+            proc.copy(chemicals = reordered)
+        }
+    }
+
     // --- PAGE 06: Lab Notes ---
 
     fun updateTaskNotes(notes: String) {
@@ -615,13 +649,13 @@ class DyeLabViewModel(
             repository.updateTask(updated)
                 .onSuccess { _saveStatus.value = "Saved" }
                 .onFailure { err ->
-                    _saveStatus.value = "Offline / Retry"
+                    _saveStatus.value = "Retry Save"
                     Log.w(TAG, "Auto-save failed: ${err.message}")
                 }
         }
     }
 
     private companion object {
-        const val TAG = "DyeLabVM"
+        const val TAG = "DyeProVM"
     }
 }

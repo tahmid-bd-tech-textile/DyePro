@@ -412,6 +412,6 @@ class DyeLabRepository(context: Context) {
     )
 
     private companion object {
-        const val TAG = "DyeLabRepo"
+        const val TAG = "DyeProRepo"
     }
 }

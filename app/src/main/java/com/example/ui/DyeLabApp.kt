@@ -39,6 +39,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,6 +55,7 @@ import androidx.navigation.compose.rememberNavController
 import com.example.data.DyeLabRepository
 import com.example.data.ThemePreferencesRepository
 import com.example.domain.RecipeCalculator
+import com.example.ui.components.DyeProWallpaperBackground
 import com.example.ui.components.WorkflowStepperBar
 import com.example.ui.screens.AcademicProfileDialog
 import com.example.ui.screens.DashboardScreen
@@ -63,7 +65,7 @@ import com.example.ui.screens.Page03DyeSelectionScreen
 import com.example.ui.screens.Page04RecipeCalculationScreen
 import com.example.ui.screens.Page05AfterTreatmentScreen
 import com.example.ui.screens.Page06ReportSummaryScreen
-import com.example.ui.theme.DyeLabTheme
+import com.example.ui.theme.DyeProTheme
 import kotlinx.coroutines.launch
 
 const val ROUTE_DASHBOARD = "dashboard"
@@ -78,19 +80,22 @@ fun DyeLabApp() {
     val systemDark = isSystemInDarkTheme()
     val isDarkTheme = savedDarkPref ?: systemDark
 
-    DyeLabTheme(darkTheme = isDarkTheme) {
-        DyeLabWorkspaceShell(
-            isDarkTheme = isDarkTheme,
-            onToggleTheme = {
-                scope.launch { themeRepo.setDarkMode(!isDarkTheme) }
-            },
-        )
+    DyeProTheme(darkTheme = isDarkTheme) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            DyeProWallpaperBackground(isDarkTheme = isDarkTheme)
+            DyeProWorkspaceShell(
+                isDarkTheme = isDarkTheme,
+                onToggleTheme = {
+                    scope.launch { themeRepo.setDarkMode(!isDarkTheme) }
+                },
+            )
+        }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DyeLabWorkspaceShell(
+private fun DyeProWorkspaceShell(
     isDarkTheme: Boolean,
     onToggleTheme: () -> Unit,
 ) {
@@ -173,6 +178,7 @@ private fun DyeLabWorkspaceShell(
                 }
 
                 Scaffold(
+                    containerColor = Color.Transparent,
                     contentWindowInsets = WindowInsets.safeDrawing,
                     snackbarHost = { SnackbarHost(snackbarHostState) },
                     topBar = {
@@ -214,7 +220,7 @@ private fun DyeLabWorkspaceShell(
                                     }
                                 },
                                 colors = TopAppBarDefaults.topAppBarColors(
-                                    containerColor = MaterialTheme.colorScheme.surface,
+                                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
                                 ),
                             )
                             WorkflowStepperBar(
@@ -293,9 +299,11 @@ private fun DyeLabWorkspaceShell(
                                     onAddDyeRow = { viewModel.addDyeRow(it) },
                                     onRemoveDyeRow = { i, id -> viewModel.removeDyeRow(i, id) },
                                     onUpdateDyeRow = { i, r -> viewModel.updateDyeRow(i, r) },
+                                    onReorderDyes = { i, from, to -> viewModel.reorderDyes(i, from, to) },
                                     onAddAuxiliaryRow = { viewModel.addAuxiliaryRow(it) },
                                     onRemoveAuxiliaryRow = { i, id -> viewModel.removeAuxiliaryRow(i, id) },
                                     onUpdateAuxiliaryRow = { i, r -> viewModel.updateAuxiliaryRow(i, r) },
+                                    onReorderAuxiliaries = { i, from, to -> viewModel.reorderAuxiliaries(i, from, to) },
                                     onResetComponent = { viewModel.resetComponentDefaults(it) },
                                     onBack = { viewModel.updateActiveTaskStep(2) },
                                     onProceedNext = { viewModel.updateActiveTaskStep(4) },
@@ -309,6 +317,9 @@ private fun DyeLabWorkspaceShell(
                                     onAddChemical = { i, t -> viewModel.addAfterTreatmentChemical(i, t) },
                                     onRemoveChemical = { i, t, id -> viewModel.removeAfterTreatmentChemical(i, t, id) },
                                     onUpdateChemical = { i, t, row -> viewModel.updateAfterTreatmentChemical(i, t, row) },
+                                    onReorderChemicals = { i, t, from, to ->
+                                        viewModel.reorderAfterTreatmentChemicals(i, t, from, to)
+                                    },
                                     onBack = { viewModel.updateActiveTaskStep(3) },
                                     onProceedNext = { viewModel.updateActiveTaskStep(5) },
                                 )
@@ -344,8 +355,8 @@ private fun DyeLabWorkspaceShell(
         AcademicProfileDialog(
             currentProfile = profile,
             onDismiss = { showProfileDialog = false },
-            onSave = { fullName, email, inst, dept, sid, batch, roll ->
-                viewModel.saveAcademicProfile(fullName, email, inst, dept, sid, batch, roll)
+            onSave = { fullName, email ->
+                viewModel.saveAcademicProfile(fullName, email)
             }
         )
     }

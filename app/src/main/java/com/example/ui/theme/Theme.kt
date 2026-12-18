@@ -10,7 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-private val DyeLabLightColorScheme = lightColorScheme(
+private val DyeProLightColorScheme = lightColorScheme(
     primary = EmeraldPrimary,
     onPrimary = Color.White,
     primaryContainer = EmeraldContainer,
@@ -30,14 +30,14 @@ private val DyeLabLightColorScheme = lightColorScheme(
     surfaceVariant = LabSurfaceVariantLight,
     onSurfaceVariant = LabCharcoalMuted,
     outline = LabOutlineLight,
-    outlineVariant = Color(0xFFDDE6E2),
-    error = Color(0xFFBA1A1A),
+    outlineVariant = Color(0xFFE4EEEA),
+    error = Color(0xFFC4434B),
     onError = Color.White,
-    errorContainer = Color(0xFFFFDAD6),
-    onErrorContainer = Color(0xFF410002),
+    errorContainer = Color(0xFFFEECEE),
+    onErrorContainer = Color(0xFF5B161B),
 )
 
-private val DyeLabDarkColorScheme = darkColorScheme(
+private val DyeProDarkColorScheme = darkColorScheme(
     primary = EmeraldPrimaryDark,
     onPrimary = OnEmeraldDark,
     primaryContainer = EmeraldContainerDark,
@@ -57,32 +57,32 @@ private val DyeLabDarkColorScheme = darkColorScheme(
     surfaceVariant = LabSurfaceVariantDark,
     onSurfaceVariant = LabTextMutedDark,
     outline = LabOutlineDark,
-    outlineVariant = Color(0xFF283733),
-    error = Color(0xFFFFB4AB),
-    onError = Color(0xFF690005),
-    errorContainer = Color(0xFF93000A),
-    onErrorContainer = Color(0xFFFFDAD6),
+    outlineVariant = Color(0xFF2B3B36),
+    error = Color(0xFFF2A4AB),
+    onError = Color(0xFF60141A),
+    errorContainer = Color(0xFF7D242C),
+    onErrorContainer = Color(0xFFFFDCE0),
 )
 
-val DyeLabShapes = Shapes(
-    extraSmall = RoundedCornerShape(6.dp),
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(14.dp),
-    large = RoundedCornerShape(18.dp),
-    extraLarge = RoundedCornerShape(24.dp),
+val DyeProShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(22.dp),
+    extraLarge = RoundedCornerShape(28.dp),
 )
 
 @Composable
-fun DyeLabTheme(
+fun DyeProTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
-    val colorScheme = if (darkTheme) DyeLabDarkColorScheme else DyeLabLightColorScheme
+    val colorScheme = if (darkTheme) DyeProDarkColorScheme else DyeProLightColorScheme
 
     MaterialTheme(
         colorScheme = colorScheme,
         typography = Typography,
-        shapes = DyeLabShapes,
+        shapes = DyeProShapes,
         content = content
     )
 }

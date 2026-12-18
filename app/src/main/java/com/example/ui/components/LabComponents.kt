@@ -3,8 +3,10 @@ package com.example.ui.components
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,8 +45,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,11 +59,22 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import com.example.R
 import com.example.domain.IssueSeverity
 import com.example.domain.ValidationIssue
 import com.example.ui.theme.JetBrainsMonoFamily
@@ -66,13 +83,149 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
+ * Full-bleed AI-generated subtle textile wallpaper with a soft readability veil
+ * so foreground cards and text remain effortlessly legible in both Light and Dark themes.
+ */
+@Composable
+fun DyeProWallpaperBackground(
+    isDarkTheme: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier = modifier.fillMaxSize()) {
+        Image(
+            painter = painterResource(id = R.drawable.img_textile_wallpaper_1797603708339),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    if (isDarkTheme) Color(0xFF0F1715).copy(alpha = 0.86f)
+                    else Color(0xFFF7FAF8).copy(alpha = 0.45f)
+                )
+        )
+    }
+}
+
+/**
+ * Reusable long-press drag-and-drop reorderable column for Dye and Auxiliary Chemical rows.
+ * Supports dragging any item smoothly to the top, middle, or bottom while preserving normal
+ * scrolling and input field interaction when not long-pressing.
+ */
+@Composable
+fun <T> ReorderableItemList(
+    items: List<T>,
+    keySelector: (T) -> Any,
+    onMove: (fromIndex: Int, toIndex: Int) -> Unit,
+    modifier: Modifier = Modifier,
+    spacing: Dp = 12.dp,
+    itemContent: @Composable (index: Int, item: T, isDragging: Boolean, dragModifier: Modifier) -> Unit,
+) {
+    val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    val spacingPx = with(density) { spacing.toPx() }
+
+    val currentItems by rememberUpdatedState(items)
+    val currentOnMove by rememberUpdatedState(onMove)
+
+    var draggingKey by remember { mutableStateOf<Any?>(null) }
+    var dragOffsetY by remember { mutableFloatStateOf(0f) }
+    val itemHeights = remember { mutableStateMapOf<Any, Int>() }
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(spacing),
+    ) {
+        items.forEachIndexed { index, item ->
+            val itemKey = keySelector(item)
+            key(itemKey) {
+                val isDragging = draggingKey == itemKey
+
+                val dragGestureModifier = Modifier.pointerInput(itemKey) {
+                    detectDragGesturesAfterLongPress(
+                        onDragStart = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            draggingKey = itemKey
+                            dragOffsetY = 0f
+                        },
+                        onDragEnd = {
+                            draggingKey = null
+                            dragOffsetY = 0f
+                        },
+                        onDragCancel = {
+                            draggingKey = null
+                            dragOffsetY = 0f
+                        },
+                        onDrag = { change, dragAmount ->
+                            change.consume()
+                            dragOffsetY += dragAmount.y
+
+                            val list = currentItems
+                            var curIdx = list.indexOfFirst { keySelector(it) == itemKey }
+                            if (curIdx == -1) return@detectDragGesturesAfterLongPress
+
+                            // Move down when dragged past neighbor midpoint
+                            while (curIdx < list.lastIndex && dragOffsetY > 0f) {
+                                val nextKey = keySelector(list[curIdx + 1])
+                                val nextSpan = (itemHeights[nextKey]?.toFloat() ?: 160f) + spacingPx
+                                if (dragOffsetY > nextSpan * 0.45f) {
+                                    currentOnMove(curIdx, curIdx + 1)
+                                    dragOffsetY -= nextSpan
+                                    curIdx += 1
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                } else {
+                                    break
+                                }
+                            }
+
+                            // Move up when dragged past previous neighbor midpoint
+                            while (curIdx > 0 && dragOffsetY < 0f) {
+                                val prevKey = keySelector(list[curIdx - 1])
+                                val prevSpan = (itemHeights[prevKey]?.toFloat() ?: 160f) + spacingPx
+                                if (dragOffsetY < -prevSpan * 0.45f) {
+                                    currentOnMove(curIdx, curIdx - 1)
+                                    dragOffsetY += prevSpan
+                                    curIdx -= 1
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                } else {
+                                    break
+                                }
+                            }
+                        }
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .zIndex(if (isDragging) 12f else 0f)
+                        .onSizeChanged { size ->
+                            if (size.height > 0) itemHeights[itemKey] = size.height
+                        }
+                        .graphicsLayer {
+                            translationY = if (isDragging) dragOffsetY else 0f
+                            scaleX = if (isDragging) 1.02f else 1f
+                            scaleY = if (isDragging) 1.02f else 1f
+                            shadowElevation = if (isDragging) 16f else 0f
+                        }
+                        .then(dragGestureModifier)
+                ) {
+                    itemContent(index, item, isDragging, dragGestureModifier)
+                }
+            }
+        }
+    }
+}
+
+/**
  * Subtle modern Islamic eight-pointed star geometric lattice rendered via Canvas.
- * Uses DrawScope.size directly so it adapts cleanly across phones, foldables, and tablets.
  */
 @Composable
 fun IslamicGeometricOverlay(
     modifier: Modifier = Modifier,
-    lineColor: Color = SubtleGold.copy(alpha = 0.14f),
+    lineColor: Color = SubtleGold.copy(alpha = 0.12f),
 ) {
     Canvas(modifier = modifier) {
         val step = 64.dp.toPx()
@@ -85,7 +238,6 @@ fun IslamicGeometricOverlay(
             for (c in 0..cols) {
                 val cx = c * step
                 val cy = r * step
-                // Draw two rotated overlapping squares (Rub el Hizb 8-pointed star motif)
                 val sq1 = Path()
                 val sq2 = Path()
                 for (i in 0 until 4) {
@@ -130,56 +282,44 @@ fun LabSectionCard(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(20.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .width(4.dp)
-                            .height(22.dp)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(MaterialTheme.colorScheme.primary)
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Column {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = title,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            if (!badgeText.isNullOrBlank()) {
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Surface(
-                                    shape = RoundedCornerShape(6.dp),
-                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                ) {
-                                    Text(
-                                        text = badgeText,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                    )
-                                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        if (!badgeText.isNullOrBlank()) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Surface(
+                                shape = RoundedCornerShape(20.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                            ) {
+                                Text(
+                                    text = badgeText,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                )
                             }
                         }
-                        if (!subtitle.isNullOrBlank()) {
-                            Text(
-                                text = subtitle,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                    }
+                    if (!subtitle.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(3.dp))
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
                 if (onFormulaInfoClick != null) {
@@ -196,7 +336,7 @@ fun LabSectionCard(
                     }
                 }
             }
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(16.dp))
             content()
         }
     }
@@ -212,11 +352,12 @@ fun FormulaInfoDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = MaterialTheme.shapes.large,
         title = {
             Text(text = title, style = MaterialTheme.typography.titleLarge)
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Surface(
                     shape = MaterialTheme.shapes.small,
                     color = MaterialTheme.colorScheme.primaryContainer,
@@ -227,7 +368,7 @@ fun FormulaInfoDialog(
                         fontFamily = JetBrainsMonoFamily,
                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.padding(12.dp)
+                        modifier = Modifier.padding(14.dp)
                     )
                 }
                 Text(
@@ -249,9 +390,9 @@ fun FormulaInfoDialog(
                         )
                     }
                 }
-                HorizontalDivider()
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Text(
-                    text = "Lab Example",
+                    text = "Example",
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -299,6 +440,7 @@ fun AutocompleteInputField(
                 { Text(placeholder) }
             } else null,
             singleLine = true,
+            shape = RoundedCornerShape(14.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .then(if (testTagName.isNotBlank()) Modifier.testTag(testTagName) else Modifier),
@@ -368,6 +510,7 @@ fun DecimalNumberField(
         suffix = suffix?.let { { Text(it, style = MaterialTheme.typography.labelSmall) } },
         singleLine = true,
         isError = isError,
+        shape = RoundedCornerShape(14.dp),
         textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = JetBrainsMonoFamily),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         modifier = modifier.then(if (testTagName.isNotBlank()) Modifier.testTag(testTagName) else Modifier),
@@ -382,23 +525,23 @@ fun WorkflowStepperBar(
     modifier: Modifier = Modifier,
 ) {
     val steps = listOf(
-        "01 Fiber",
-        "02 Shade",
-        "03 Dyes",
-        "04 Recipe",
-        "05 After-Tx",
-        "06 Report"
+        "1. Fiber",
+        "2. Shade",
+        "3. Dyes",
+        "4. Recipe",
+        "5. After-Tx",
+        "6. Report"
     )
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface)
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f))
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -408,7 +551,7 @@ fun WorkflowStepperBar(
                 val containerColor = when {
                     isSelected -> MaterialTheme.colorScheme.primary
                     isCompleted -> MaterialTheme.colorScheme.primaryContainer
-                    else -> MaterialTheme.colorScheme.surfaceVariant
+                    else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
                 }
                 val contentColor = when {
                     isSelected -> MaterialTheme.colorScheme.onPrimary
@@ -416,17 +559,17 @@ fun WorkflowStepperBar(
                     else -> MaterialTheme.colorScheme.onSurfaceVariant
                 }
                 Surface(
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(24.dp),
                     color = containerColor,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(20.dp))
+                        .clip(RoundedCornerShape(24.dp))
                         .clickable { onStepSelected(idx) }
                         .testTag("workflow_step_$idx")
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
                         if (isCompleted) {
                             Icon(
@@ -479,7 +622,7 @@ fun ValidationIssuesCard(
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
-                modifier = Modifier.padding(12.dp),
+                modifier = Modifier.padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 issues.forEach { issue ->
@@ -505,7 +648,7 @@ fun ValidationIssuesCard(
     }
 }
 
-fun parseHexColorOrDefault(hex: String, fallback: Color = Color(0xFF006A4E)): Color {
+fun parseHexColorOrDefault(hex: String, fallback: Color = Color(0xFF2B7A66)): Color {
     return try {
         val normalized = hex.trim().let { if (it.startsWith("#")) it else "#$it" }
         Color(android.graphics.Color.parseColor(normalized))

@@ -36,8 +36,7 @@ object ReportExporter {
 
     private const val A4_WIDTH_PT = 595
     private const val A4_HEIGHT_PT = 842
-    private const val MARGIN = 36f
-    private const val CONTENT_WIDTH = A4_WIDTH_PT - (MARGIN * 2)
+    private const val MARGIN = 40f
 
     private fun formattedDate(): String =
         SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.US).format(Date())
@@ -46,7 +45,7 @@ object ReportExporter {
         val safeName = task.taskName
             .replace(Regex("[^a-zA-Z0-9_\\-]+"), "_")
             .trim('_')
-            .ifBlank { "DyeLab_Recipe" }
+            .ifBlank { "DyePro_Recipe" }
         return "${safeName}_Report.$extension"
     }
 
@@ -78,7 +77,7 @@ object ReportExporter {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        val chooser = Intent.createChooser(shareIntent, "Share Laboratory Report").apply {
+        val chooser = Intent.createChooser(shareIntent, "Share DyePro Recipe Report").apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         context.startActivity(chooser)
@@ -93,7 +92,7 @@ object ReportExporter {
         val printManager = context.getSystemService(Context.PRINT_SERVICE) as? PrintManager
             ?: error("Android Print Service is unavailable on this device.")
         val pdfBytes = generatePdfBytes(task, summary, profile)
-        val jobName = "DyeLab - ${task.taskName}"
+        val jobName = "DyePro - ${task.taskName}"
         val adapter = object : PrintDocumentAdapter() {
             override fun onLayout(
                 oldAttributes: PrintAttributes?,
@@ -136,7 +135,7 @@ object ReportExporter {
     }
 
     // =========================================================================
-    // 1. A4 PDF GENERATOR (Android native PdfDocument — 595 x 842 pt)
+    // 1. CLEAN MINIMAL A4 PDF GENERATOR (595 x 842 pt)
     // =========================================================================
 
     fun generatePdfBytes(
@@ -165,44 +164,50 @@ object ReportExporter {
         var canvas = page.canvas
         var y = MARGIN
 
-        val emerald = Color.parseColor("#006A4E")
-        val crimson = Color.parseColor("#C82333")
-        val darkText = Color.parseColor("#17221E")
-        val mutedText = Color.parseColor("#475752")
-        val lightBg = Color.parseColor("#EDF4F1")
-        val borderGray = Color.parseColor("#C8D4CF")
+        val sagePrimary = Color.parseColor("#2B7A66")
+        val darkText = Color.parseColor("#1F2D29")
+        val mutedText = Color.parseColor("#5B6E68")
+        val softHeaderBg = Color.parseColor("#EDF6F2")
+        val zebraBg = Color.parseColor("#F8FBFA")
+        val borderLight = Color.parseColor("#D6E2DD")
 
-        val headerBgPaint = Paint().apply { color = emerald; style = Paint.Style.FILL }
-        val crimsonBarPaint = Paint().apply { color = crimson; style = Paint.Style.FILL }
-        val sectionBgPaint = Paint().apply { color = lightBg; style = Paint.Style.FILL }
-        val borderPaint = Paint().apply { color = borderGray; style = Paint.Style.STROKE; strokeWidth = 0.8f }
-        val whiteTitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
-            textSize = 16f
+        val accentRulePaint = Paint().apply { color = sagePrimary; style = Paint.Style.FILL }
+        val tableHeaderBgPaint = Paint().apply { color = softHeaderBg; style = Paint.Style.FILL }
+        val zebraRowPaint = Paint().apply { color = zebraBg; style = Paint.Style.FILL }
+        val borderPaint = Paint().apply { color = borderLight; style = Paint.Style.STROKE; strokeWidth = 0.75f }
+
+        val brandTitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = sagePrimary
+            textSize = 22f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
         }
-        val whiteSubPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#D8EFE6")
+        val brandSubPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = mutedText
             textSize = 9.5f
         }
+        val rightTitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = darkText
+            textSize = 11f
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+        }
         val sectionTitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = emerald
+            color = sagePrimary
             textSize = 11.5f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
         }
+        val subHeadingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = darkText
+            textSize = 9.5f
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+        }
         val tableHeaderTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
-            textSize = 8.5f
+            color = darkText
+            textSize = 8.8f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
         }
         val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = darkText
             textSize = 9f
-        }
-        val boldBodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = darkText
-            textSize = 9f
-            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
         }
         val mutedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = mutedText
@@ -212,7 +217,7 @@ object ReportExporter {
         fun drawFooter(c: Canvas, pNum: Int) {
             c.drawLine(MARGIN, A4_HEIGHT_PT - 34f, A4_WIDTH_PT - MARGIN, A4_HEIGHT_PT - 34f, borderPaint)
             c.drawText(
-                "DyeLab — Textile Dyeing Laboratory Recipe Report | Generated ${formattedDate()}",
+                "DyePro  •  Textile Dyeing Recipe Report  •  ${formattedDate()}",
                 MARGIN,
                 A4_HEIGHT_PT - 20f,
                 mutedPaint
@@ -227,7 +232,7 @@ object ReportExporter {
         }
 
         fun ensureSpace(neededHeight: Float) {
-            if (y + neededHeight > A4_HEIGHT_PT - 48f) {
+            if (y + neededHeight > A4_HEIGHT_PT - 50f) {
                 drawFooter(canvas, pageNum)
                 document.finishPage(page)
                 pageNum += 1
@@ -238,176 +243,190 @@ object ReportExporter {
             }
         }
 
-        fun drawSectionHeader(title: String) {
-            ensureSpace(26f)
-            canvas.drawRect(MARGIN, y, A4_WIDTH_PT - MARGIN, y + 20f, sectionBgPaint)
-            canvas.drawRect(MARGIN, y, MARGIN + 3.5f, y + 20f, headerBgPaint)
-            canvas.drawText(title, MARGIN + 10f, y + 13.5f, sectionTitlePaint)
-            y += 26f
+        fun drawSectionHeading(title: String) {
+            ensureSpace(24f)
+            canvas.drawText(title, MARGIN, y + 13f, sectionTitlePaint)
+            y += 20f
+        }
+
+        fun drawSubHeading(title: String) {
+            ensureSpace(18f)
+            canvas.drawText(title, MARGIN, y + 11f, subHeadingPaint)
+            y += 16f
         }
 
         fun drawTable(headers: List<String>, colWidths: List<Float>, rows: List<List<String>>) {
-            ensureSpace(34f)
-            val rowHeight = 18f
-            // Header row
-            canvas.drawRect(MARGIN, y, A4_WIDTH_PT - MARGIN, y + rowHeight, headerBgPaint)
+            ensureSpace(42f)
+            val rowHeight = 20f
+            val rightEdge = A4_WIDTH_PT - MARGIN
+
+            // Soft minimal header bar
+            canvas.drawRect(MARGIN, y, rightEdge, y + rowHeight, tableHeaderBgPaint)
+            canvas.drawLine(MARGIN, y, rightEdge, y, borderPaint)
+            canvas.drawLine(MARGIN, y + rowHeight, rightEdge, y + rowHeight, borderPaint)
             var x = MARGIN
             headers.forEachIndexed { idx, h ->
-                canvas.drawText(h.take(28), x + 4f, y + 12.5f, tableHeaderTextPaint)
+                canvas.drawText(h.take(28), x + 6f, y + 13.5f, tableHeaderTextPaint)
                 x += colWidths[idx]
             }
             y += rowHeight
 
             if (rows.isEmpty()) {
                 ensureSpace(rowHeight)
-                canvas.drawRect(MARGIN, y, A4_WIDTH_PT - MARGIN, y + rowHeight, borderPaint)
-                canvas.drawText("No entries recorded.", MARGIN + 6f, y + 12.5f, mutedPaint)
-                y += rowHeight + 6f
+                canvas.drawLine(MARGIN, y + rowHeight, rightEdge, y + rowHeight, borderPaint)
+                canvas.drawText("No entries recorded.", MARGIN + 6f, y + 13.5f, mutedPaint)
+                y += rowHeight + 10f
                 return
             }
 
             rows.forEachIndexed { rIdx, row ->
                 ensureSpace(rowHeight + 2f)
                 if (rIdx % 2 == 1) {
-                    canvas.drawRect(MARGIN, y, A4_WIDTH_PT - MARGIN, y + rowHeight, sectionBgPaint)
+                    canvas.drawRect(MARGIN, y, rightEdge, y + rowHeight, zebraRowPaint)
                 }
-                canvas.drawRect(MARGIN, y, A4_WIDTH_PT - MARGIN, y + rowHeight, borderPaint)
+                canvas.drawLine(MARGIN, y + rowHeight, rightEdge, y + rowHeight, borderPaint)
                 var rx = MARGIN
                 row.forEachIndexed { cIdx, cell ->
-                    val maxChars = (colWidths[cIdx] / 4.8f).toInt().coerceAtLeast(8)
+                    val maxChars = (colWidths[cIdx] / 4.9f).toInt().coerceAtLeast(8)
                     val display = if (cell.length > maxChars) cell.take(maxChars - 1) + "…" else cell
-                    canvas.drawText(display, rx + 4f, y + 12.5f, bodyPaint)
+                    canvas.drawText(display, rx + 6f, y + 13.5f, bodyPaint)
                     rx += colWidths[cIdx]
                 }
                 y += rowHeight
             }
-            y += 8f
+            y += 12f
         }
 
-        // --- Report Banner Header ---
-        canvas.drawRect(MARGIN, y, A4_WIDTH_PT - MARGIN, y + 54f, headerBgPaint)
-        canvas.drawRect(MARGIN, y + 54f, A4_WIDTH_PT - MARGIN, y + 57f, crimsonBarPaint)
-        canvas.drawText("DYELAB — TEXTILE DYEING LABORATORY RECIPE REPORT", MARGIN + 12f, y + 23f, whiteTitlePaint)
+        // --- Minimal DyePro Top Header ---
+        canvas.drawText("DyePro", MARGIN, y + 20f, brandTitlePaint)
+        canvas.drawText("Textile Dyeing Recipe Report", MARGIN, y + 34f, brandSubPaint)
+
+        val rightTitle = task.taskName
+        val rightDate = formattedDate()
         canvas.drawText(
-            "Task #${task.taskNumber.toString().padStart(2, '0')}: ${task.taskName}   |   Date: ${formattedDate()}",
-            MARGIN + 12f,
-            y + 41f,
-            whiteSubPaint
+            rightTitle,
+            A4_WIDTH_PT - MARGIN - rightTitlePaint.measureText(rightTitle),
+            y + 16f,
+            rightTitlePaint
         )
-        y += 68f
+        canvas.drawText(
+            rightDate,
+            A4_WIDTH_PT - MARGIN - brandSubPaint.measureText(rightDate),
+            y + 32f,
+            brandSubPaint
+        )
+        y += 44f
+        canvas.drawRect(MARGIN, y, A4_WIDTH_PT - MARGIN, y + 1.5f, accentRulePaint)
+        y += 18f
 
-        // --- Student & Metadata Grid ---
-        val userName = profile?.fullName?.ifBlank { "Lab Practitioner" } ?: "Lab Practitioner"
-        val inst = profile?.institution?.ifBlank { "Textile Engineering Laboratory" } ?: "Textile Engineering Laboratory"
-        val dept = profile?.departmentCode?.ifBlank { "Wet Process Engineering" } ?: "Wet Process Engineering"
-        val idMeta = listOfNotNull(
-            profile?.studentId?.takeIf { it.isNotBlank() }?.let { "ID: $it" },
-            profile?.batch?.takeIf { it.isNotBlank() }?.let { "Batch: $it" },
-            profile?.rollNumber?.takeIf { it.isNotBlank() }?.let { "Roll: $it" },
-        ).joinToString("  |  ")
-
-        drawSectionHeader("A. Laboratory Record & Fabric Information")
+        // --- Fabric & Basic Information Table ---
+        drawSectionHeading("Fabric Details")
+        val preparedBy = profile?.fullName?.trim().orEmpty().ifBlank { "—" }
         val metaRows = listOf(
-            listOf("Student / User", userName, "Institution", inst),
-            listOf("Department", dept, "Academic Info", idMeta.ifBlank { "—" }),
-            listOf("Fabric Type", task.fiberName.ifBlank { "Not Selected" }, "Fiber Category", task.fiberCategory.ifBlank { "—" }),
-            listOf("Sample Weight", RecipeCalculator.formatWeight(task.totalFabricWeightGrams, task.weightDisplayUnit), "Selected Shade", "${task.shadeName.ifBlank { "—" }} (${task.shadeHex})"),
-            listOf("Primary Dye Class", task.selectedDyeClass.ifBlank { "—" }, "Blend Mode", if (task.blended) "Multi-Component Blend (${task.components.size})" else "Single Fiber (100%)"),
+            listOf("Prepared By", preparedBy, "Fabric Type", task.fiberName.ifBlank { "—" }),
+            listOf("Category", task.fiberCategory.ifBlank { "—" }, "Sample Weight", RecipeCalculator.formatWeight(task.totalFabricWeightGrams, task.weightDisplayUnit)),
+            listOf("Shade", "${task.shadeName.ifBlank { "—" }} (${task.shadeHex})", "Dye Class", task.selectedDyeClass.ifBlank { "—" }),
         )
         drawTable(
             headers = listOf("Parameter", "Value", "Parameter", "Value"),
-            colWidths = listOf(95f, 166f, 95f, 167f),
+            colWidths = listOf(90f, 167f, 90f, 168f),
             rows = metaRows
         )
 
-        // --- Independent Component Sections ---
+        // --- Independent Component Recipe Sections ---
         summary.components.forEachIndexed { idx, calc ->
-            val stagePrefix = if (task.blended) "Stage ${idx + 1} — " else ""
-            drawSectionHeader(
-                "B${idx + 1}. ${stagePrefix}${calc.component.fiberName} Dyeing Recipe (${RecipeCalculator.formatValue(calc.component.blendPercentage, 1)}%)"
-            )
-            ensureSpace(22f)
-            val compSummaryLine =
-                "Component Weight: ${RecipeCalculator.formatWeight(calc.componentWeightGrams, task.weightDisplayUnit)}   |   " +
-                    "Liquor Ratio (M:L): 1:${RecipeCalculator.formatValue(calc.component.liquorRatio, 1)}   |   " +
-                    "Total Liquor: ${RecipeCalculator.formatVolume(calc.totalLiquorMl, task.volumeDisplayUnit)}   |   " +
-                    "Stock Mode: ${calc.component.stockConcentrationMode.unitSuffix}"
-            canvas.drawText(compSummaryLine, MARGIN + 2f, y + 11f, boldBodyPaint)
-            y += 20f
+            val heading = if (task.blended) {
+                "Stage ${idx + 1}: ${calc.component.fiberName} (${RecipeCalculator.formatValue(calc.component.blendPercentage, 1)}%)"
+            } else {
+                "${calc.component.fiberName} Dyeing Recipe"
+            }
+            drawSectionHeading(heading)
 
-            // Dye Table
             drawTable(
-                headers = listOf("Dye Name", "Dye Class", "Dye %", "Stock (${calc.component.stockConcentrationMode.unitSuffix})", "Mass (g)", "Req. Vol (mL)"),
-                colWidths = listOf(148f, 95f, 55f, 75f, 70f, 80f),
+                headers = listOf("Component Weight", "Liquor Ratio (M:L)", "Total Liquor", "Stock Mode"),
+                colWidths = listOf(128f, 128f, 129f, 130f),
+                rows = listOf(
+                    listOf(
+                        RecipeCalculator.formatWeight(calc.componentWeightGrams, task.weightDisplayUnit),
+                        "1:${RecipeCalculator.formatValue(calc.component.liquorRatio, 1)}",
+                        RecipeCalculator.formatVolume(calc.totalLiquorMl, task.volumeDisplayUnit),
+                        calc.component.stockConcentrationMode.unitSuffix,
+                    )
+                )
+            )
+
+            // Dyes Table (preserves drag-and-drop order)
+            drawSubHeading("Dyes")
+            drawTable(
+                headers = listOf("Dye Name", "Shade %", "Stock (${calc.component.stockConcentrationMode.unitSuffix})", "Mass (g)", "Quantity"),
+                colWidths = listOf(195f, 70f, 85f, 75f, 90f),
                 rows = calc.dyes.map { d ->
                     listOf(
                         d.row.name.ifBlank { "Unnamed Dye" },
-                        d.row.dyeClass.ifBlank { calc.component.recommendedDyeClass },
                         "${RecipeCalculator.formatValue(d.row.dyePercent)}%",
                         RecipeCalculator.formatValue(d.row.stockPercent),
                         RecipeCalculator.formatValue(d.dyeMassGrams, 4),
-                        RecipeCalculator.formatValue(d.solutionVolumeMl)
+                        RecipeCalculator.formatVolume(d.solutionVolumeMl, task.volumeDisplayUnit),
                     )
                 }
             )
 
-            // Auxiliary Table
+            // Auxiliary Chemicals Table (preserves drag-and-drop order)
+            drawSubHeading("Auxiliary Chemicals")
             drawTable(
-                headers = listOf("Auxiliary Chemical", "Dosage (g/L)", "Stock / Addition", "Mass (g)", "Req. Vol (mL)"),
-                colWidths = listOf(180f, 80f, 113f, 70f, 80f),
+                headers = listOf("Chemical", "Dosage (g/L)", "Stock / Mode", "Mass (g)", "Quantity"),
+                colWidths = listOf(195f, 75f, 90f, 70f, 85f),
                 rows = calc.auxiliaries.map { a ->
                     listOf(
-                        a.row.name.ifBlank { "Unnamed Chemical" },
+                        a.row.name.ifBlank { "Chemical" },
                         RecipeCalculator.formatValue(a.row.dosageGpl),
                         if (a.row.solidDirectAddition) "Direct Solid" else "${RecipeCalculator.formatValue(a.row.stockPercent)} ${calc.component.stockConcentrationMode.unitSuffix}",
                         RecipeCalculator.formatValue(a.chemicalMassGrams, 4),
-                        if (a.row.solidDirectAddition) "0.00 (Solid)" else RecipeCalculator.formatValue(a.solutionVolumeMl)
+                        if (a.row.solidDirectAddition) "${RecipeCalculator.formatValue(a.chemicalMassGrams, 3)} g"
+                        else RecipeCalculator.formatVolume(a.solutionVolumeMl, task.volumeDisplayUnit),
                     )
                 }
             )
 
-            // Totals Box
-            val waterTotals = mutableListOf(
-                listOf("Total Dye Solution", RecipeCalculator.formatVolume(calc.totalDyeSolutionMl, task.volumeDisplayUnit), "Total Dye Mass", "${RecipeCalculator.formatValue(calc.totalDyeMassGrams, 4)} g"),
-                listOf("Total Auxiliary Solution", RecipeCalculator.formatVolume(calc.totalAuxiliarySolutionMl, task.volumeDisplayUnit), "Direct Solid Mass", "${RecipeCalculator.formatValue(calc.totalDirectSolidMassGrams, 3)} g"),
-                listOf("Total Chemical Solution", RecipeCalculator.formatVolume(calc.totalChemicalSolutionMl, task.volumeDisplayUnit), "Total Liquor Volume", RecipeCalculator.formatVolume(calc.totalLiquorMl, task.volumeDisplayUnit)),
-                listOf(
-                    if (calc.containsDirectSolidAddition) "Est. Make-Up Water*" else "Required Make-Up Water",
-                    RecipeCalculator.formatVolume(calc.estimatedMakeUpWaterMl, task.volumeDisplayUnit),
-                    "Manual Adjustment",
-                    "${RecipeCalculator.formatValue(calc.component.manualWaterAdjustmentMl)} mL"
-                ),
-            )
+            // Bath Summary Table
+            drawSubHeading("Water & Bath Summary")
+            val summaryRows = buildList {
+                add(listOf("Total Dye Solution", RecipeCalculator.formatVolume(calc.totalDyeSolutionMl, task.volumeDisplayUnit)))
+                add(listOf("Total Auxiliary Solution", RecipeCalculator.formatVolume(calc.totalAuxiliarySolutionMl, task.volumeDisplayUnit)))
+                if (calc.totalDirectSolidMassGrams > 0.0) {
+                    add(listOf("Direct Solid Mass", "${RecipeCalculator.formatValue(calc.totalDirectSolidMassGrams, 3)} g"))
+                }
+                add(
+                    listOf(
+                        if (calc.containsDirectSolidAddition) "Estimated Make-Up Water" else "Required Make-Up Water",
+                        RecipeCalculator.formatVolume(calc.estimatedMakeUpWaterMl, task.volumeDisplayUnit)
+                    )
+                )
+                add(listOf("Total Bath Liquor", RecipeCalculator.formatVolume(calc.totalLiquorMl, task.volumeDisplayUnit)))
+            }
             drawTable(
-                headers = listOf("Balance Metric", "Volume", "Mass / Reference", "Quantity"),
-                colWidths = listOf(140f, 121f, 140f, 122f),
-                rows = waterTotals
+                headers = listOf("Item", "Quantity"),
+                colWidths = listOf(330f, 185f),
+                rows = summaryRows
             )
 
-            // Independent After-Treatments for this component
+            // Independent After-Treatment Sections
             calc.afterTreatments.forEach { at ->
-                drawSectionHeader("After-Treatment (${calc.component.fiberName}): ${at.process.processType.displayName}")
-                ensureSpace(18f)
-                canvas.drawText(
-                    "Fabric Weight: ${RecipeCalculator.formatWeight(at.fabricWeightGrams, task.weightDisplayUnit)}   |   " +
-                        "M:L = 1:${RecipeCalculator.formatValue(at.process.liquorRatio, 1)}   |   " +
-                        "Total Liquor: ${RecipeCalculator.formatVolume(at.totalLiquorMl, task.volumeDisplayUnit)}   |   " +
-                        "Make-Up Water: ${RecipeCalculator.formatVolume(at.estimatedMakeUpWaterMl, task.volumeDisplayUnit)}",
-                    MARGIN + 2f,
-                    y + 11f,
-                    boldBodyPaint
+                drawSectionHeading("After-Treatment: ${at.process.processType.displayName} (${calc.component.fiberName})")
+                drawSubHeading(
+                    "M:L 1:${RecipeCalculator.formatValue(at.process.liquorRatio, 1)}  •  Total Liquor: ${RecipeCalculator.formatVolume(at.totalLiquorMl, task.volumeDisplayUnit)}  •  Make-Up Water: ${RecipeCalculator.formatVolume(at.estimatedMakeUpWaterMl, task.volumeDisplayUnit)}"
                 )
-                y += 18f
                 drawTable(
-                    headers = listOf("Chemical Name", "Dosage (g/L)", "Stock / Mode", "Mass (g)", "Req. Vol (mL)"),
-                    colWidths = listOf(180f, 80f, 113f, 70f, 80f),
+                    headers = listOf("Chemical", "Dosage (g/L)", "Stock / Mode", "Mass (g)", "Quantity"),
+                    colWidths = listOf(195f, 75f, 90f, 70f, 85f),
                     rows = at.chemicals.map { c ->
                         listOf(
                             c.row.name.ifBlank { "Chemical" },
                             RecipeCalculator.formatValue(c.row.dosageGpl),
                             if (c.row.solidDirectAddition) "Direct Solid" else "${RecipeCalculator.formatValue(c.row.stockPercent)} ${calc.component.stockConcentrationMode.unitSuffix}",
                             RecipeCalculator.formatValue(c.chemicalMassGrams, 4),
-                            if (c.row.solidDirectAddition) "0.00 (Solid)" else RecipeCalculator.formatValue(c.solutionVolumeMl)
+                            if (c.row.solidDirectAddition) "${RecipeCalculator.formatValue(c.chemicalMassGrams, 3)} g"
+                            else RecipeCalculator.formatVolume(c.solutionVolumeMl, task.volumeDisplayUnit),
                         )
                     }
                 )
@@ -415,18 +434,11 @@ object ReportExporter {
         }
 
         if (task.notes.isNotBlank()) {
-            drawSectionHeader("Laboratory Notes")
-            ensureSpace(32f)
-            canvas.drawText(task.notes.take(120), MARGIN + 4f, y + 12f, bodyPaint)
+            drawSectionHeading("Notes")
+            ensureSpace(28f)
+            canvas.drawText(task.notes.take(120), MARGIN, y + 12f, bodyPaint)
             y += 22f
         }
-
-        ensureSpace(44f)
-        y += 14f
-        canvas.drawLine(MARGIN, y, MARGIN + 160f, y, borderPaint)
-        canvas.drawLine(A4_WIDTH_PT - MARGIN - 160f, y, A4_WIDTH_PT - MARGIN, y, borderPaint)
-        canvas.drawText("Student / Analyst Signature", MARGIN, y + 12f, mutedPaint)
-        canvas.drawText("Lab Instructor / Supervisor", A4_WIDTH_PT - MARGIN - 160f, y + 12f, mutedPaint)
 
         drawFooter(canvas, pageNum)
         document.finishPage(page)
@@ -443,25 +455,28 @@ object ReportExporter {
         profile: UserProfile?,
     ): ByteArray {
         val lines = mutableListOf<String>()
-        lines += "DYELAB - TEXTILE DYEING LABORATORY RECIPE REPORT"
-        lines += "Task #${task.taskNumber.toString().padStart(2, '0')}: ${task.taskName} | Date: ${formattedDate()}"
-        lines += "User: ${profile?.fullName?.ifBlank { "Lab Practitioner" } ?: "Lab Practitioner"} | Institution: ${profile?.institution.orEmpty()}"
+        lines += "DyePro - Textile Dyeing Recipe Report"
+        lines += "Recipe: ${task.taskName} | Date: ${formattedDate()}"
+        val userName = profile?.fullName?.trim().orEmpty()
+        if (userName.isNotEmpty()) {
+            lines += "Prepared By: $userName"
+        }
         lines += "Fabric: ${task.fiberName} (${task.fiberCategory}) | Sample Weight: ${RecipeCalculator.formatWeight(task.totalFabricWeightGrams, task.weightDisplayUnit)}"
         lines += "Shade: ${task.shadeName} (${task.shadeHex}) | Dye Class: ${task.selectedDyeClass}"
         lines += "--------------------------------------------------------------------------"
         summary.components.forEachIndexed { idx, calc ->
             lines += "Stage ${idx + 1}: ${calc.component.fiberName} (${RecipeCalculator.formatValue(calc.component.blendPercentage, 1)}%) | Wt: ${RecipeCalculator.formatWeight(calc.componentWeightGrams, task.weightDisplayUnit)} | M:L 1:${RecipeCalculator.formatValue(calc.component.liquorRatio, 1)} | Total Liquor: ${RecipeCalculator.formatVolume(calc.totalLiquorMl, task.volumeDisplayUnit)}"
             calc.dyes.forEach { d ->
-                lines += "  Dye: ${d.row.name} | ${RecipeCalculator.formatValue(d.row.dyePercent)}% | Mass: ${RecipeCalculator.formatValue(d.dyeMassGrams, 4)} g | Sol: ${RecipeCalculator.formatValue(d.solutionVolumeMl)} mL"
+                lines += "  Dye: ${d.row.name} | ${RecipeCalculator.formatValue(d.row.dyePercent)}% | Mass: ${RecipeCalculator.formatValue(d.dyeMassGrams, 4)} g | Qty: ${RecipeCalculator.formatVolume(d.solutionVolumeMl, task.volumeDisplayUnit)}"
             }
             calc.auxiliaries.forEach { a ->
-                lines += "  Aux: ${a.row.name} | ${RecipeCalculator.formatValue(a.row.dosageGpl)} g/L | Mass: ${RecipeCalculator.formatValue(a.chemicalMassGrams, 4)} g | Sol: ${RecipeCalculator.formatValue(a.solutionVolumeMl)} mL"
+                lines += "  Chemical: ${a.row.name} | ${RecipeCalculator.formatValue(a.row.dosageGpl)} g/L | Mass: ${RecipeCalculator.formatValue(a.chemicalMassGrams, 4)} g | Qty: ${RecipeCalculator.formatVolume(a.solutionVolumeMl, task.volumeDisplayUnit)}"
             }
-            lines += "  Balance: Dye Sol ${RecipeCalculator.formatVolume(calc.totalDyeSolutionMl, task.volumeDisplayUnit)} | Aux Sol ${RecipeCalculator.formatVolume(calc.totalAuxiliarySolutionMl, task.volumeDisplayUnit)} | Water ${RecipeCalculator.formatVolume(calc.estimatedMakeUpWaterMl, task.volumeDisplayUnit)}"
+            lines += "  Summary: Dye ${RecipeCalculator.formatVolume(calc.totalDyeSolutionMl, task.volumeDisplayUnit)} | Aux ${RecipeCalculator.formatVolume(calc.totalAuxiliarySolutionMl, task.volumeDisplayUnit)} | Water ${RecipeCalculator.formatVolume(calc.estimatedMakeUpWaterMl, task.volumeDisplayUnit)}"
             calc.afterTreatments.forEach { at ->
                 lines += "  After-Treatment: ${at.process.processType.displayName} | M:L 1:${RecipeCalculator.formatValue(at.process.liquorRatio, 1)} | Liquor ${RecipeCalculator.formatVolume(at.totalLiquorMl, task.volumeDisplayUnit)} | Water ${RecipeCalculator.formatVolume(at.estimatedMakeUpWaterMl, task.volumeDisplayUnit)}"
                 at.chemicals.forEach { c ->
-                    lines += "    - ${c.row.name}: ${RecipeCalculator.formatValue(c.row.dosageGpl)} g/L -> ${RecipeCalculator.formatValue(c.chemicalMassGrams, 4)} g / ${RecipeCalculator.formatValue(c.solutionVolumeMl)} mL"
+                    lines += "    - ${c.row.name}: ${RecipeCalculator.formatValue(c.row.dosageGpl)} g/L -> ${RecipeCalculator.formatValue(c.chemicalMassGrams, 4)} g / ${RecipeCalculator.formatVolume(c.solutionVolumeMl, task.volumeDisplayUnit)}"
                 }
             }
         }
@@ -472,7 +487,7 @@ object ReportExporter {
             .replace(Regex("[^\\x20-\\x7E]"), " ")
 
         val contentStream = buildString {
-            append("BT\n/F1 10 Tf\n36 806 Td\n14 TL\n")
+            append("BT\n/F1 10 Tf\n40 802 Td\n14 TL\n")
             lines.take(52).forEachIndexed { i, line ->
                 if (i == 0) append("(${pdfEscape(line)}) Tj\n")
                 else append("T* (${pdfEscape(line)}) Tj\n")
@@ -504,7 +519,7 @@ object ReportExporter {
     }
 
     // =========================================================================
-    // 2. MICROSOFT WORD (.docx) OOXML GENERATOR (Zero external dependencies)
+    // 2. MICROSOFT WORD (.docx) OOXML GENERATOR (Clean minimal tables)
     // =========================================================================
 
     fun generateDocxBytes(
@@ -530,6 +545,11 @@ object ReportExporter {
   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
 </Relationships>"""
             )
+            zip.putXml(
+                "word/_rels/document.xml.rels",
+                """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>"""
+            )
             zip.putXml("word/document.xml", buildWordDocumentXml(task, summary, profile))
         }
         return baos.toByteArray()
@@ -547,7 +567,7 @@ object ReportExporter {
 <w:body>"""
         )
 
-        fun addParagraph(text: String, bold: Boolean = false, sizeHalfPt: Int = 20, colorHex: String = "17221E") {
+        fun addParagraph(text: String, bold: Boolean = false, sizeHalfPt: Int = 20, colorHex: String = "1F2D29") {
             val boldXml = if (bold) "<w:b/>" else ""
             sb.append(
                 """<w:p><w:r><w:rPr>$boldXml<w:color w:val="$colorHex"/><w:sz w:val="$sizeHalfPt"/></w:rPr><w:t xml:space="preserve">${xmlEscape(text)}</w:t></w:r></w:p>"""
@@ -557,16 +577,15 @@ object ReportExporter {
         fun addTable(headers: List<String>, rows: List<List<String>>) {
             sb.append(
                 """<w:tbl><w:tblPr><w:tblW w:w="10000" w:type="dxa"/><w:tblBorders>
-<w:top w:val="single" w:sz="4" w:color="C5D2CD"/><w:left w:val="single" w:sz="4" w:color="C5D2CD"/>
-<w:bottom w:val="single" w:sz="4" w:color="C5D2CD"/><w:right w:val="single" w:sz="4" w:color="C5D2CD"/>
-<w:insideH w:val="single" w:sz="4" w:color="D8E2DE"/><w:insideV w:val="single" w:sz="4" w:color="D8E2DE"/>
+<w:top w:val="single" w:sz="4" w:color="D6E2DD"/><w:left w:val="none"/>
+<w:bottom w:val="single" w:sz="4" w:color="D6E2DD"/><w:right w:val="none"/>
+<w:insideH w:val="single" w:sz="4" w:color="E5EEEA"/><w:insideV w:val="none"/>
 </w:tblBorders></w:tblPr>"""
             )
-            // Header row
             sb.append("<w:tr>")
             headers.forEach { h ->
                 sb.append(
-                    """<w:tc><w:tcPr><w:shd w:val="clear" w:fill="006A4E"/></w:tcPr><w:p><w:r><w:rPr><w:b/><w:color w:val="FFFFFF"/><w:sz w:val="18"/></w:rPr><w:t>${xmlEscape(h)}</w:t></w:r></w:p></w:tc>"""
+                    """<w:tc><w:tcPr><w:shd w:val="clear" w:fill="EDF6F2"/></w:tcPr><w:p><w:r><w:rPr><w:b/><w:color w:val="1F2D29"/><w:sz w:val="18"/></w:rPr><w:t>${xmlEscape(h)}</w:t></w:r></w:p></w:tc>"""
                 )
             }
             sb.append("</w:tr>")
@@ -583,76 +602,70 @@ object ReportExporter {
             addParagraph("", sizeHalfPt = 10)
         }
 
-        addParagraph("DYELAB — TEXTILE DYEING LABORATORY RECIPE REPORT", bold = true, sizeHalfPt = 30, colorHex = "006A4E")
+        addParagraph("DyePro", bold = true, sizeHalfPt = 36, colorHex = "2B7A66")
         addParagraph(
-            "Task #${task.taskNumber.toString().padStart(2, '0')}: ${task.taskName} | Date: ${formattedDate()}",
-            bold = true,
-            sizeHalfPt = 20,
-            colorHex = "C82333"
+            "Textile Dyeing Recipe Report  •  ${task.taskName}  •  ${formattedDate()}",
+            bold = false,
+            sizeHalfPt = 19,
+            colorHex = "5B6E68"
         )
-        addParagraph("A. Fabric & Student Information", bold = true, sizeHalfPt = 24, colorHex = "006A4E")
-        addTable(
-            headers = listOf("Field", "Value"),
-            rows = listOf(
-                listOf("User Name", profile?.fullName?.ifBlank { "Lab Practitioner" } ?: "Lab Practitioner"),
-                listOf("Institution", profile?.institution?.ifBlank { "—" } ?: "—"),
-                listOf("Department / Student ID / Batch / Roll", listOfNotNull(
-                    profile?.departmentCode?.takeIf { it.isNotBlank() },
-                    profile?.studentId?.takeIf { it.isNotBlank() }?.let { "ID: $it" },
-                    profile?.batch?.takeIf { it.isNotBlank() }?.let { "Batch: $it" },
-                    profile?.rollNumber?.takeIf { it.isNotBlank() }?.let { "Roll: $it" },
-                ).joinToString(" | ").ifBlank { "—" }),
-                listOf("Fabric Type", task.fiberName.ifBlank { "—" }),
-                listOf("Fiber Category", task.fiberCategory.ifBlank { "—" }),
-                listOf("Total Sample Weight", RecipeCalculator.formatWeight(task.totalFabricWeightGrams, task.weightDisplayUnit)),
-                listOf("Selected Shade", "${task.shadeName.ifBlank { "—" }} (${task.shadeHex})"),
-                listOf("Primary Dye Class", task.selectedDyeClass.ifBlank { "—" }),
-            )
-        )
+        addParagraph("Fabric Details", bold = true, sizeHalfPt = 24, colorHex = "2B7A66")
+        val infoRows = buildList {
+            val name = profile?.fullName?.trim().orEmpty()
+            if (name.isNotEmpty()) add(listOf("Prepared By", name))
+            val email = profile?.email?.trim().orEmpty()
+            if (email.isNotEmpty()) add(listOf("Email", email))
+            add(listOf("Fabric Type", task.fiberName.ifBlank { "—" }))
+            add(listOf("Category", task.fiberCategory.ifBlank { "—" }))
+            add(listOf("Sample Weight", RecipeCalculator.formatWeight(task.totalFabricWeightGrams, task.weightDisplayUnit)))
+            add(listOf("Shade", "${task.shadeName.ifBlank { "—" }} (${task.shadeHex})"))
+            add(listOf("Dye Class", task.selectedDyeClass.ifBlank { "—" }))
+        }
+        addTable(headers = listOf("Parameter", "Details"), rows = infoRows)
 
         summary.components.forEachIndexed { idx, calc ->
             addParagraph(
-                "Component ${idx + 1}: ${calc.component.fiberName} (${RecipeCalculator.formatValue(calc.component.blendPercentage, 1)}%) — Weight: ${RecipeCalculator.formatWeight(calc.componentWeightGrams, task.weightDisplayUnit)} | M:L = 1:${RecipeCalculator.formatValue(calc.component.liquorRatio, 1)} | Total Liquor: ${RecipeCalculator.formatVolume(calc.totalLiquorMl, task.volumeDisplayUnit)}",
+                "${calc.component.fiberName} (${RecipeCalculator.formatValue(calc.component.blendPercentage, 1)}%) — Weight: ${RecipeCalculator.formatWeight(calc.componentWeightGrams, task.weightDisplayUnit)} | M:L 1:${RecipeCalculator.formatValue(calc.component.liquorRatio, 1)} | Total Liquor: ${RecipeCalculator.formatVolume(calc.totalLiquorMl, task.volumeDisplayUnit)}",
                 bold = true,
                 sizeHalfPt = 22,
-                colorHex = "006A4E"
+                colorHex = "2B7A66"
             )
-            addParagraph("Dye Details", bold = true, sizeHalfPt = 20)
+            addParagraph("Dyes", bold = true, sizeHalfPt = 20)
             addTable(
-                headers = listOf("Dye Name", "Dye %", "Stock (${calc.component.stockConcentrationMode.unitSuffix})", "Mass (g)", "Required Amount (mL)"),
+                headers = listOf("Dye Name", "Shade %", "Stock (${calc.component.stockConcentrationMode.unitSuffix})", "Mass (g)", "Quantity"),
                 rows = calc.dyes.map { d ->
                     listOf(
                         d.row.name.ifBlank { "Unnamed Dye" },
                         "${RecipeCalculator.formatValue(d.row.dyePercent)}%",
                         RecipeCalculator.formatValue(d.row.stockPercent),
                         RecipeCalculator.formatValue(d.dyeMassGrams, 4),
-                        RecipeCalculator.formatValue(d.solutionVolumeMl)
+                        RecipeCalculator.formatVolume(d.solutionVolumeMl, task.volumeDisplayUnit),
                     )
                 }
             )
             addParagraph("Auxiliary Chemicals", bold = true, sizeHalfPt = 20)
             addTable(
-                headers = listOf("Chemical Name", "Dosage (g/L)", "Stock / Mode", "Mass (g)", "Required Amount (mL)"),
+                headers = listOf("Chemical", "Dosage (g/L)", "Stock / Mode", "Mass (g)", "Quantity"),
                 rows = calc.auxiliaries.map { a ->
                     listOf(
-                        a.row.name.ifBlank { "Unnamed Chemical" },
+                        a.row.name.ifBlank { "Chemical" },
                         RecipeCalculator.formatValue(a.row.dosageGpl),
                         if (a.row.solidDirectAddition) "Direct Solid" else "${RecipeCalculator.formatValue(a.row.stockPercent)} ${calc.component.stockConcentrationMode.unitSuffix}",
                         RecipeCalculator.formatValue(a.chemicalMassGrams, 4),
-                        if (a.row.solidDirectAddition) "0.00 (Solid)" else RecipeCalculator.formatValue(a.solutionVolumeMl)
+                        if (a.row.solidDirectAddition) "${RecipeCalculator.formatValue(a.chemicalMassGrams, 3)} g"
+                        else RecipeCalculator.formatVolume(a.solutionVolumeMl, task.volumeDisplayUnit),
                     )
                 }
             )
-            addParagraph("Total Calculation Summary", bold = true, sizeHalfPt = 20)
+            addParagraph("Water & Bath Summary", bold = true, sizeHalfPt = 20)
             addTable(
-                headers = listOf("Total Metric", "Value"),
+                headers = listOf("Item", "Quantity"),
                 rows = listOf(
                     listOf("Total Dye Solution", RecipeCalculator.formatVolume(calc.totalDyeSolutionMl, task.volumeDisplayUnit)),
-                    listOf("Total Auxiliary Chemical Solution", RecipeCalculator.formatVolume(calc.totalAuxiliarySolutionMl, task.volumeDisplayUnit)),
-                    listOf("Total Chemical Solution", RecipeCalculator.formatVolume(calc.totalChemicalSolutionMl, task.volumeDisplayUnit)),
-                    listOf("Direct Solid Mass Added", "${RecipeCalculator.formatValue(calc.totalDirectSolidMassGrams, 3)} g"),
+                    listOf("Total Auxiliary Solution", RecipeCalculator.formatVolume(calc.totalAuxiliarySolutionMl, task.volumeDisplayUnit)),
+                    listOf("Direct Solid Mass", "${RecipeCalculator.formatValue(calc.totalDirectSolidMassGrams, 3)} g"),
                     listOf("Estimated Make-Up Water", RecipeCalculator.formatVolume(calc.estimatedMakeUpWaterMl, task.volumeDisplayUnit)),
-                    listOf("Total Liquor Volume", RecipeCalculator.formatVolume(calc.totalLiquorMl, task.volumeDisplayUnit)),
+                    listOf("Total Bath Liquor", RecipeCalculator.formatVolume(calc.totalLiquorMl, task.volumeDisplayUnit)),
                 )
             )
 
@@ -661,24 +674,24 @@ object ReportExporter {
                     "After-Treatment (${calc.component.fiberName}): ${at.process.processType.displayName} — M:L 1:${RecipeCalculator.formatValue(at.process.liquorRatio, 1)} | Total Liquor: ${RecipeCalculator.formatVolume(at.totalLiquorMl, task.volumeDisplayUnit)} | Water: ${RecipeCalculator.formatVolume(at.estimatedMakeUpWaterMl, task.volumeDisplayUnit)}",
                     bold = true,
                     sizeHalfPt = 20,
-                    colorHex = "2E5E4E"
+                    colorHex = "53786E"
                 )
                 addTable(
-                    headers = listOf("Chemical Name", "Dosage (g/L)", "Stock / Mode", "Mass (g)", "Required Amount (mL)"),
+                    headers = listOf("Chemical", "Dosage (g/L)", "Stock / Mode", "Mass (g)", "Quantity"),
                     rows = at.chemicals.map { c ->
                         listOf(
                             c.row.name.ifBlank { "Chemical" },
                             RecipeCalculator.formatValue(c.row.dosageGpl),
                             if (c.row.solidDirectAddition) "Direct Solid" else "${RecipeCalculator.formatValue(c.row.stockPercent)} ${calc.component.stockConcentrationMode.unitSuffix}",
                             RecipeCalculator.formatValue(c.chemicalMassGrams, 4),
-                            if (c.row.solidDirectAddition) "0.00 (Solid)" else RecipeCalculator.formatValue(c.solutionVolumeMl)
+                            if (c.row.solidDirectAddition) "${RecipeCalculator.formatValue(c.chemicalMassGrams, 3)} g"
+                            else RecipeCalculator.formatVolume(c.solutionVolumeMl, task.volumeDisplayUnit),
                         )
                     }
                 )
             }
         }
 
-        // ISO A4 page geometry in twips (210mm x 297mm)
         sb.append(
             """<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1080" w:right="1080" w:bottom="1080" w:left="1080"/></w:sectPr>
 </w:body></w:document>"""
@@ -697,16 +710,13 @@ object ReportExporter {
     ): ByteArray {
         val sheets = mutableListOf<Pair<String, List<List<Any>>>>()
 
-        // Sheet 1: Overview
         val overviewRows = mutableListOf<List<Any>>(
-            listOf("DyeLab — Textile Dyeing Laboratory Recipe Report"),
-            listOf("Task Name", task.taskName, "Task Number", task.taskNumber),
-            listOf("Date", formattedDate(), "User", profile?.fullName?.ifBlank { "Lab Practitioner" } ?: "Lab Practitioner"),
-            listOf("Institution", profile?.institution.orEmpty(), "Department", profile?.departmentCode.orEmpty()),
-            listOf("Student ID", profile?.studentId.orEmpty(), "Batch / Roll", "${profile?.batch.orEmpty()} / ${profile?.rollNumber.orEmpty()}"),
+            listOf("DyePro — Textile Dyeing Recipe Report"),
+            listOf("Recipe Name", task.taskName, "Date", formattedDate()),
+            listOf("Prepared By", profile?.fullName?.trim().orEmpty().ifBlank { "—" }, "Email", profile?.email?.trim().orEmpty().ifBlank { "—" }),
             listOf("Fabric Type", task.fiberName, "Category", task.fiberCategory),
-            listOf("Sample Weight (g)", task.totalFabricWeightGrams, "Selected Shade", "${task.shadeName} (${task.shadeHex})"),
-            listOf("Primary Dye Class", task.selectedDyeClass, "Blended Fabric", if (task.blended) "Yes" else "No"),
+            listOf("Sample Weight (g)", task.totalFabricWeightGrams, "Shade", "${task.shadeName} (${task.shadeHex})"),
+            listOf("Dye Class", task.selectedDyeClass, "Blended", if (task.blended) "Yes" else "No"),
             emptyList(),
             listOf("Component", "Blend %", "Weight (g)", "Liquor Ratio", "Total Liquor (mL)", "Total Dye Vol (mL)", "Total Aux Vol (mL)", "Est. Water (mL)")
         )
@@ -724,7 +734,6 @@ object ReportExporter {
         }
         sheets += "Summary" to overviewRows
 
-        // Independent worksheet per fiber component
         summary.components.forEachIndexed { idx, calc ->
             val rawTitle = "${idx + 1}_${calc.component.fiberName}"
                 .replace(Regex("[\\\\/*?:\\[\\]]"), "")
@@ -784,12 +793,12 @@ $wbRelsXml
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
   <fonts count="2">
     <font><sz val="11"/><name val="Calibri"/></font>
-    <font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>
+    <font><b/><sz val="11"/><color rgb="FF1F2D29"/><name val="Calibri"/></font>
   </fonts>
   <fills count="3">
     <fill><patternFill patternType="none"/></fill>
     <fill><patternFill patternType="gray125"/></fill>
-    <fill><patternFill patternType="solid"><fgColor rgb="FF006A4E"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFEDF6F2"/></patternFill></fill>
   </fills>
   <borders count="1"><border/></borders>
   <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
@@ -813,14 +822,14 @@ $wbRelsXml
         rows += listOf("Blend %", calc.component.blendPercentage, "Component Weight (g)", calc.componentWeightGrams)
         rows += listOf("Liquor Ratio (1:L)", calc.component.liquorRatio, "Total Liquor (mL)", calc.totalLiquorMl)
         rows.add(emptyList())
-        rows += listOf("DYE DETAILS")
-        rows += listOf("Dye Name", "Dye Class", "Dye %", "Stock (${calc.component.stockConcentrationMode.unitSuffix})", "Dye Mass (g)", "Required Solution (mL)")
+        rows += listOf("DYES")
+        rows += listOf("Dye Name", "Dye Class", "Dye %", "Stock (${calc.component.stockConcentrationMode.unitSuffix})", "Dye Mass (g)", "Quantity (mL)")
         calc.dyes.forEach { d ->
             rows += listOf(d.row.name, d.row.dyeClass, d.row.dyePercent, d.row.stockPercent, d.dyeMassGrams, d.solutionVolumeMl)
         }
         rows.add(emptyList())
         rows += listOf("AUXILIARY CHEMICALS")
-        rows += listOf("Chemical Name", "Dosage (g/L)", "Mode", "Stock Conc.", "Mass (g)", "Required Solution (mL)")
+        rows += listOf("Chemical Name", "Dosage (g/L)", "Mode", "Stock Conc.", "Mass (g)", "Quantity (mL)")
         calc.auxiliaries.forEach { a ->
             rows += listOf(
                 a.row.name,
@@ -832,7 +841,7 @@ $wbRelsXml
             )
         }
         rows.add(emptyList())
-        rows += listOf("TOTAL BALANCE")
+        rows += listOf("WATER & BATH SUMMARY")
         rows += listOf("Total Dye Solution (mL)", calc.totalDyeSolutionMl)
         rows += listOf("Total Auxiliary Solution (mL)", calc.totalAuxiliarySolutionMl)
         rows += listOf("Total Chemical Solution (mL)", calc.totalChemicalSolutionMl)
@@ -844,7 +853,7 @@ $wbRelsXml
             rows.add(emptyList())
             rows += listOf("AFTER-TREATMENT: ${at.process.processType.displayName.uppercase(Locale.US)}")
             rows += listOf("Fabric Weight (g)", at.fabricWeightGrams, "Liquor Ratio", at.process.liquorRatio, "Total Liquor (mL)", at.totalLiquorMl)
-            rows += listOf("Chemical Name", "Dosage (g/L)", "Mode", "Stock Conc.", "Mass (g)", "Required Solution (mL)")
+            rows += listOf("Chemical Name", "Dosage (g/L)", "Mode", "Stock Conc.", "Mass (g)", "Quantity (mL)")
             at.chemicals.forEach { c ->
                 rows += listOf(
                     c.row.name,
@@ -882,22 +891,22 @@ $wbRelsXml
     }
 
     private fun colLetter(index: Int): String {
-        var n = index
+        var i = index
         val sb = StringBuilder()
-        while (n >= 0) {
-            sb.insert(0, ('A'.code + (n % 26)).toChar())
-            n = (n / 26) - 1
+        while (i >= 0) {
+            sb.insert(0, ('A' + (i % 26)))
+            i = (i / 26) - 1
         }
         return sb.toString()
     }
 
-    private fun ZipOutputStream.putXml(entryName: String, content: String) {
+    private fun ZipOutputStream.putXml(entryName: String, xml: String) {
         putNextEntry(ZipEntry(entryName))
-        write(content.toByteArray(Charsets.UTF_8))
+        write(xml.toByteArray(Charsets.UTF_8))
         closeEntry()
     }
 
-    private fun xmlEscape(text: String): String = text
+    private fun xmlEscape(input: String): String = input
         .replace("&", "&amp;")
         .replace("<", "&lt;")
         .replace(">", "&gt;")

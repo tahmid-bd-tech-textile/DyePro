@@ -29,7 +29,6 @@ import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -44,7 +43,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -58,8 +56,6 @@ import com.example.model.RecipeTask
 import com.example.model.UserProfile
 import com.example.ui.components.ValidationIssuesCard
 import com.example.ui.components.parseHexColorOrDefault
-import com.example.ui.theme.CrimsonAccent
-import com.example.ui.theme.EmeraldPrimary
 import com.example.ui.theme.JetBrainsMonoFamily
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -84,7 +80,7 @@ fun Page06ReportSummaryScreen(
         if (uri != null) {
             val bytes = ReportExporter.generatePdfBytes(task, summary, profile)
             ReportExporter.writeBytesToUri(context, uri, bytes)
-                .onSuccess { onNotify("A4 PDF laboratory report saved.") }
+                .onSuccess { onNotify("A4 PDF recipe report saved.") }
                 .onFailure { onNotify("PDF save failed: ${it.localizedMessage}") }
         }
     }
@@ -122,19 +118,19 @@ fun Page06ReportSummaryScreen(
     Column(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = "Page 06 — Final A4 Recipe Summary & Export",
+                        text = "Final Recipe Report",
                         style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.onBackground,
                     )
                     Text(
-                        text = "Review your complete laboratory recipe sheet and export directly to A4 PDF, Word (.docx), Excel (.xlsx), or Android Print.",
-                        style = MaterialTheme.typography.bodySmall,
+                        text = "Clean, ready-to-print A4 summary of your DyePro recipe.",
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -144,67 +140,67 @@ fun Page06ReportSummaryScreen(
                 item { ValidationIssuesCard(issues = summary.issues) }
             }
 
-            // Export & Print Action Bar
+            // Export & Print Action Card
             item {
                 Card(
                     shape = MaterialTheme.shapes.large,
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Text(
-                            text = "Export & Print Laboratory Report",
+                            text = "Export & Print",
                             style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
                         FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Button(
                                 onClick = { pdfSaver.launch(ReportExporter.suggestedFileName(task, "pdf")) },
-                                shape = RoundedCornerShape(10.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary),
+                                shape = RoundedCornerShape(14.dp),
                                 modifier = Modifier.testTag("export_pdf_button")
                             ) {
                                 Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text("PDF (A4)")
                             }
-                            Button(
-                                onClick = { docxSaver.launch(ReportExporter.suggestedFileName(task, "docx")) },
-                                shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.testTag("export_docx_button")
-                            ) {
-                                Icon(Icons.Default.Description, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Word (.docx)")
-                            }
-                            Button(
-                                onClick = { xlsxSaver.launch(ReportExporter.suggestedFileName(task, "xlsx")) },
-                                shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.testTag("export_xlsx_button")
-                            ) {
-                                Icon(Icons.Default.TableChart, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Excel (.xlsx)")
-                            }
                             OutlinedButton(
                                 onClick = {
                                     ReportExporter.printA4Report(context, task, summary, profile)
                                         .onFailure { onNotify("Print failed: ${it.localizedMessage}") }
                                 },
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(14.dp),
                                 modifier = Modifier.testTag("print_report_button")
                             ) {
                                 Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Print A4")
+                                Text("Print")
+                            }
+                            OutlinedButton(
+                                onClick = { docxSaver.launch(ReportExporter.suggestedFileName(task, "docx")) },
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.testTag("export_docx_button")
+                            ) {
+                                Icon(Icons.Default.Description, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Word")
+                            }
+                            OutlinedButton(
+                                onClick = { xlsxSaver.launch(ReportExporter.suggestedFileName(task, "xlsx")) },
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.testTag("export_xlsx_button")
+                            ) {
+                                Icon(Icons.Default.TableChart, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Excel")
                             }
                             OutlinedButton(
                                 onClick = {
@@ -216,150 +212,191 @@ fun Page06ReportSummaryScreen(
                                         bytes = bytes,
                                     ).onFailure { onNotify("Share failed: ${it.localizedMessage}") }
                                 },
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(14.dp),
                                 modifier = Modifier.testTag("share_report_button")
                             ) {
                                 Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Share PDF")
+                                Text("Share")
                             }
                         }
                     }
                 }
             }
 
-            // A4 Printable Sheet Preview Card
+            // Minimal, Clean A4 Printable Sheet Preview
             item {
                 Card(
                     shape = MaterialTheme.shapes.large,
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Column {
-                        // A4 Emerald + Crimson Header
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(EmeraldPrimary)
-                                .padding(16.dp)
+                    Column(
+                        modifier = Modifier.padding(22.dp),
+                        verticalArrangement = Arrangement.spacedBy(18.dp),
+                    ) {
+                        // Clean Minimal DyePro Header
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.Top,
                         ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
-                                    text = "DYELAB — TEXTILE DYEING LABORATORY RECIPE REPORT",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = Color.White,
+                                    text = "DyePro",
+                                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.primary,
                                 )
                                 Text(
-                                    text = "Task #${task.taskNumber.toString().padStart(2, '0')}: ${task.taskName}  •  Date: $todayFormatted",
+                                    text = "Textile Dyeing Recipe Report",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = Color.White.copy(alpha = 0.9f),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Column(
+                                horizontalAlignment = Alignment.End,
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Text(
+                                    text = task.taskName,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = todayFormatted,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontFamily = JetBrainsMonoFamily,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(3.dp)
-                                .background(CrimsonAccent)
+
+                        HorizontalDivider(
+                            thickness = 1.5.dp,
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
                         )
 
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp),
-                        ) {
-                            // Section A: Fabric & Student Metadata
-                            ReportHeading("A. Laboratory Record & Fabric Information")
-                            ReportKeyValue("User / Student", profile?.fullName?.ifBlank { "Lab Practitioner" } ?: "Lab Practitioner")
-                            val institution = profile?.institution
-                            if (!institution.isNullOrBlank()) {
-                                ReportKeyValue("Institution", institution)
+                        // Fabric & Basic Details Table
+                        MinimalSectionTitle("Fabric Details")
+                        val detailsRows = buildList {
+                            val name = profile?.fullName?.trim().orEmpty()
+                            if (name.isNotEmpty()) {
+                                add(listOf("Prepared By", name))
                             }
-                            val academicLine = listOfNotNull(
-                                profile?.departmentCode?.takeIf { it.isNotBlank() },
-                                profile?.studentId?.takeIf { it.isNotBlank() }?.let { "ID: $it" },
-                                profile?.batch?.takeIf { it.isNotBlank() }?.let { "Batch: $it" },
-                                profile?.rollNumber?.takeIf { it.isNotBlank() }?.let { "Roll: $it" },
-                            ).joinToString(" | ")
-                            if (academicLine.isNotBlank()) {
-                                ReportKeyValue("Academic Info", academicLine)
+                            val email = profile?.email?.trim().orEmpty()
+                            if (email.isNotEmpty()) {
+                                add(listOf("Email", email))
                             }
-                            ReportKeyValue("Fabric Type", task.fiberName.ifBlank { "Not Selected" })
-                            ReportKeyValue("Fiber Category", task.fiberCategory.ifBlank { "—" })
-                            ReportKeyValue(
-                                "Sample Weight",
-                                RecipeCalculator.formatWeight(task.totalFabricWeightGrams, task.weightDisplayUnit)
+                            add(listOf("Fabric Type", task.fiberName.ifBlank { "—" }))
+                            add(listOf("Category", task.fiberCategory.ifBlank { "—" }))
+                            add(
+                                listOf(
+                                    "Sample Weight",
+                                    RecipeCalculator.formatWeight(task.totalFabricWeightGrams, task.weightDisplayUnit)
+                                )
                             )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text("Selected Shade", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(14.dp)
-                                            .clip(CircleShape)
-                                            .background(parseHexColorOrDefault(task.shadeHex))
-                                            .border(0.8.dp, MaterialTheme.colorScheme.outline, CircleShape)
-                                    )
-                                    Text(
-                                        text = "${task.shadeName.ifBlank { "—" }} (${task.shadeHex})",
-                                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
-                                    )
-                                }
-                            }
-                            ReportKeyValue("Primary Dye Class", task.selectedDyeClass.ifBlank { "—" })
+                            add(listOf("Shade", "${task.shadeName.ifBlank { "—" }} (${task.shadeHex})"))
+                            add(listOf("Dye Class", task.selectedDyeClass.ifBlank { "—" }))
+                        }
+                        MinimalReportTable(
+                            headers = listOf("Parameter", "Details"),
+                            rows = detailsRows,
+                            columnWeights = listOf(1.1f, 1.6f),
+                        )
 
-                            // Independent Component Reports (never merged for blends!)
-                            summary.components.forEachIndexed { idx, compCalc ->
-                                HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
-                                ComponentReportBlock(
-                                    index = idx,
-                                    isBlended = task.blended,
-                                    task = task,
-                                    calc = compCalc,
+                        // Shade preview pill if shade selected
+                        if (task.shadeName.isNotBlank()) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(16.dp)
+                                        .clip(CircleShape)
+                                        .background(parseHexColorOrDefault(task.shadeHex))
+                                        .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                                )
+                                Text(
+                                    text = "Target Shade: ${task.shadeName}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
+                        }
+
+                        // Independent Component Recipe Tables
+                        summary.components.forEachIndexed { idx, compCalc ->
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            ComponentMinimalReportBlock(
+                                index = idx,
+                                isBlended = task.blended,
+                                task = task,
+                                calc = compCalc,
+                            )
                         }
                     }
                 }
             }
 
-            // Lab Notes Editor
+            // Optional Notes
             item {
-                OutlinedTextField(
-                    value = task.notes,
-                    onValueChange = onUpdateNotes,
-                    label = { Text("Laboratory Notes / Observations (included in PDF report)") },
-                    minLines = 2,
-                    maxLines = 4,
-                    modifier = Modifier.fillMaxWidth().testTag("report_notes_input"),
-                )
+                Card(
+                    shape = MaterialTheme.shapes.large,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(
+                            text = "Notes",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        OutlinedTextField(
+                            value = task.notes,
+                            onValueChange = onUpdateNotes,
+                            placeholder = { Text("Optional lab notes or observations…") },
+                            minLines = 2,
+                            maxLines = 4,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("report_notes_input"),
+                        )
+                    }
+                }
             }
 
             item { Spacer(modifier = Modifier.height(12.dp)) }
         }
 
-        Surface(shadowElevation = 6.dp, color = MaterialTheme.colorScheme.surface) {
+        Surface(
+            shadowElevation = 2.dp,
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+        ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .padding(horizontal = 18.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                OutlinedButton(onClick = onBack, shape = RoundedCornerShape(12.dp)) {
+                OutlinedButton(onClick = onBack, shape = RoundedCornerShape(14.dp)) {
                     Text("Back")
                 }
                 Button(
                     onClick = onDoneToDashboard,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.testTag("page06_finish_button")
                 ) {
-                    Text("Save & Dashboard")
+                    Text("Save & Done")
                 }
             }
         }
@@ -367,29 +404,41 @@ fun Page06ReportSummaryScreen(
 }
 
 @Composable
-private fun ComponentReportBlock(
+private fun ComponentMinimalReportBlock(
     index: Int,
     isBlended: Boolean,
     task: RecipeTask,
     calc: CalculatedComponentRecipe,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val stageTitle = if (isBlended) {
-            "B${index + 1}. Stage ${index + 1} — ${calc.component.fiberName} Dyeing Recipe (${RecipeCalculator.formatValue(calc.component.blendPercentage, 1)}%)"
+            "Stage ${index + 1} — ${calc.component.fiberName} (${RecipeCalculator.formatValue(calc.component.blendPercentage, 1)}%)"
         } else {
-            "B. ${calc.component.fiberName} Dyeing Recipe"
+            "${calc.component.fiberName} Dyeing Recipe"
         }
-        ReportHeading(stageTitle)
+        MinimalSectionTitle(stageTitle)
 
-        ReportKeyValue("Component Weight", RecipeCalculator.formatWeight(calc.componentWeightGrams, task.weightDisplayUnit))
-        ReportKeyValue("Liquor Ratio (M:L)", "1:${RecipeCalculator.formatValue(calc.component.liquorRatio, 1)}")
-        ReportKeyValue("Total Liquor Volume", RecipeCalculator.formatVolume(calc.totalLiquorMl, task.volumeDisplayUnit))
-        ReportKeyValue("Stock Convention", calc.component.stockConcentrationMode.label)
+        // Concise bath overview strip
+        MinimalReportTable(
+            headers = listOf("Weight", "Liquor Ratio", "Total Liquor"),
+            rows = listOf(
+                listOf(
+                    RecipeCalculator.formatWeight(calc.componentWeightGrams, task.weightDisplayUnit),
+                    "1:${RecipeCalculator.formatValue(calc.component.liquorRatio, 1)}",
+                    RecipeCalculator.formatVolume(calc.totalLiquorMl, task.volumeDisplayUnit),
+                )
+            ),
+            columnWeights = listOf(1f, 1f, 1f),
+        )
 
-        // C. Dye Table
-        Text("C. Dye Details", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-        ReportTable(
-            headers = listOf("Dye Name", "Dye %", "Stock", "Req. Vol"),
+        // Dyes Table (preserves drag-and-drop order)
+        Text(
+            text = "Dyes",
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        MinimalReportTable(
+            headers = listOf("Dye Name", "Shade %", "Stock", "Quantity"),
             rows = calc.dyes.map { d ->
                 listOf(
                     d.row.name.ifBlank { "Unnamed Dye" },
@@ -397,13 +446,18 @@ private fun ComponentReportBlock(
                     "${RecipeCalculator.formatValue(d.row.stockPercent)} ${calc.component.stockConcentrationMode.unitSuffix}",
                     RecipeCalculator.formatVolume(d.solutionVolumeMl, task.volumeDisplayUnit),
                 )
-            }
+            },
+            columnWeights = listOf(1.8f, 0.9f, 1.0f, 1.0f),
         )
 
-        // D. Auxiliary Chemicals
-        Text("D. Auxiliary Chemicals", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-        ReportTable(
-            headers = listOf("Chemical", "g/L", "Stock/Mode", "Required"),
+        // Auxiliary Chemicals Table (preserves drag-and-drop order)
+        Text(
+            text = "Auxiliary Chemicals",
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        MinimalReportTable(
+            headers = listOf("Chemical", "Dosage (g/L)", "Stock", "Quantity"),
             rows = calc.auxiliaries.map { a ->
                 listOf(
                     a.row.name.ifBlank { "Chemical" },
@@ -412,65 +466,65 @@ private fun ComponentReportBlock(
                     if (a.row.solidDirectAddition) "${RecipeCalculator.formatValue(a.chemicalMassGrams, 3)} g"
                     else RecipeCalculator.formatVolume(a.solutionVolumeMl, task.volumeDisplayUnit),
                 )
+            },
+            columnWeights = listOf(1.8f, 1.0f, 0.9f, 1.0f),
+        )
+
+        // Bath Balance Summary Table
+        Text(
+            text = "Water & Bath Summary",
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        val balanceRows = buildList {
+            add(listOf("Total Dye Solution", RecipeCalculator.formatVolume(calc.totalDyeSolutionMl, task.volumeDisplayUnit)))
+            add(listOf("Total Auxiliary Solution", RecipeCalculator.formatVolume(calc.totalAuxiliarySolutionMl, task.volumeDisplayUnit)))
+            if (calc.totalDirectSolidMassGrams > 0.0) {
+                add(listOf("Direct Solid Mass", "${RecipeCalculator.formatValue(calc.totalDirectSolidMassGrams, 3)} g"))
             }
-        )
-
-        // E. Totals
-        Text("E. Bath Totals & Water Balance", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-        ReportKeyValue("Total Dye Solution", RecipeCalculator.formatVolume(calc.totalDyeSolutionMl, task.volumeDisplayUnit))
-        ReportKeyValue("Total Auxiliary Solution", RecipeCalculator.formatVolume(calc.totalAuxiliarySolutionMl, task.volumeDisplayUnit))
-        if (calc.totalDirectSolidMassGrams > 0.0) {
-            ReportKeyValue("Direct Solid Mass", "${RecipeCalculator.formatValue(calc.totalDirectSolidMassGrams, 3)} g")
+            add(
+                listOf(
+                    if (calc.containsDirectSolidAddition) "Estimated Water" else "Required Water",
+                    RecipeCalculator.formatVolume(calc.estimatedMakeUpWaterMl, task.volumeDisplayUnit)
+                )
+            )
+            add(listOf("Total Bath Liquor", RecipeCalculator.formatVolume(calc.totalLiquorMl, task.volumeDisplayUnit)))
         }
-        ReportKeyValue("Total Chemical Solution", RecipeCalculator.formatVolume(calc.totalChemicalSolutionMl, task.volumeDisplayUnit))
-        ReportKeyValue(
-            if (calc.containsDirectSolidAddition) "Estimated Make-Up Water*" else "Required Make-Up Water",
-            RecipeCalculator.formatVolume(calc.estimatedMakeUpWaterMl, task.volumeDisplayUnit),
-            highlight = true,
+        MinimalReportTable(
+            headers = listOf("Item", "Quantity"),
+            rows = balanceRows,
+            columnWeights = listOf(1.6f, 1.0f),
+            emphasizeLastRow = true,
         )
 
-        // F. Independent After-Treatment Reports
+        // Independent After-Treatment Sections
         if (calc.afterTreatments.isNotEmpty()) {
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "F. After-Treatment Recipes (${calc.component.fiberName})",
+                text = "After-Treatment",
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary,
             )
             calc.afterTreatments.forEach { at: CalculatedAfterTreatment ->
-                Surface(
-                    shape = MaterialTheme.shapes.small,
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Text(
-                            text = "${at.process.processType.displayName}  •  M:L 1:${RecipeCalculator.formatValue(at.process.liquorRatio, 1)}  •  Total Liquor: ${RecipeCalculator.formatVolume(at.totalLiquorMl, task.volumeDisplayUnit)}",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                        ReportTable(
-                            headers = listOf("Chemical", "g/L", "Stock/Mode", "Required"),
-                            rows = at.chemicals.map { c ->
-                                listOf(
-                                    c.row.name.ifBlank { "Chemical" },
-                                    RecipeCalculator.formatValue(c.row.dosageGpl),
-                                    if (c.row.solidDirectAddition) "Solid" else "${RecipeCalculator.formatValue(c.row.stockPercent)}%",
-                                    if (c.row.solidDirectAddition) "${RecipeCalculator.formatValue(c.chemicalMassGrams, 3)} g"
-                                    else RecipeCalculator.formatVolume(c.solutionVolumeMl, task.volumeDisplayUnit),
-                                )
-                            }
-                        )
-                        ReportKeyValue("Process Chemical Solution", RecipeCalculator.formatVolume(at.totalChemicalSolutionMl, task.volumeDisplayUnit))
-                        ReportKeyValue(
-                            "Process Make-Up Water",
-                            RecipeCalculator.formatVolume(at.estimatedMakeUpWaterMl, task.volumeDisplayUnit),
-                            highlight = true
-                        )
-                    }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "${at.process.processType.displayName}  ·  M:L 1:${RecipeCalculator.formatValue(at.process.liquorRatio, 1)}  ·  Liquor ${RecipeCalculator.formatVolume(at.totalLiquorMl, task.volumeDisplayUnit)}  ·  Water ${RecipeCalculator.formatVolume(at.estimatedMakeUpWaterMl, task.volumeDisplayUnit)}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    MinimalReportTable(
+                        headers = listOf("Chemical", "Dosage (g/L)", "Stock", "Quantity"),
+                        rows = at.chemicals.map { c ->
+                            listOf(
+                                c.row.name.ifBlank { "Chemical" },
+                                RecipeCalculator.formatValue(c.row.dosageGpl),
+                                if (c.row.solidDirectAddition) "Solid" else "${RecipeCalculator.formatValue(c.row.stockPercent)}%",
+                                if (c.row.solidDirectAddition) "${RecipeCalculator.formatValue(c.chemicalMassGrams, 3)} g"
+                                else RecipeCalculator.formatVolume(c.solutionVolumeMl, task.volumeDisplayUnit),
+                            )
+                        },
+                        columnWeights = listOf(1.8f, 1.0f, 0.9f, 1.0f),
+                    )
                 }
             }
         }
@@ -478,69 +532,40 @@ private fun ComponentReportBlock(
 }
 
 @Composable
-private fun ReportHeading(title: String) {
-    Surface(
-        shape = RoundedCornerShape(6.dp),
-        color = MaterialTheme.colorScheme.primaryContainer,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-        )
-    }
+private fun MinimalSectionTitle(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.primary,
+    )
 }
 
 @Composable
-private fun ReportKeyValue(label: String, value: String, highlight: Boolean = false) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodySmall.copy(
-                fontWeight = if (highlight) FontWeight.Bold else FontWeight.Normal
-            ),
-            color = if (highlight) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodySmall.copy(
-                fontFamily = JetBrainsMonoFamily,
-                fontWeight = if (highlight) FontWeight.Bold else FontWeight.Medium,
-            ),
-            color = if (highlight) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-        )
-    }
-}
-
-@Composable
-private fun ReportTable(
+private fun MinimalReportTable(
     headers: List<String>,
     rows: List<List<String>>,
+    columnWeights: List<Float>,
+    emphasizeLastRow: Boolean = false,
 ) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp))
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(12.dp))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
     ) {
+        // Soft tinted header row (minimal, easy to read & clean to print)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.primary)
-                .padding(horizontal = 8.dp, vertical = 6.dp),
+                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f))
+                .padding(horizontal = 12.dp, vertical = 9.dp),
         ) {
             headers.forEachIndexed { i, h ->
                 Text(
                     text = h,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color.White,
-                    modifier = Modifier.weight(if (i == 0) 1.7f else 1f),
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.weight(columnWeights.getOrElse(i) { 1f }),
                 )
             }
         }
@@ -549,27 +574,30 @@ private fun ReportTable(
                 text = "No entries recorded.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(8.dp),
+                modifier = Modifier.padding(12.dp),
             )
         } else {
             rows.forEachIndexed { rIdx, row ->
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
+                val isEmphasized = emphasizeLastRow && rIdx == rows.lastIndex
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(
-                            if (rIdx % 2 == 1) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+                            if (isEmphasized) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
                             else MaterialTheme.colorScheme.surface
                         )
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
                 ) {
                     row.forEachIndexed { cIdx, cell ->
                         Text(
                             text = cell,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = if (cIdx == 0) MaterialTheme.typography.bodySmall.fontFamily else JetBrainsMonoFamily
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontFamily = if (cIdx == 0) MaterialTheme.typography.bodySmall.fontFamily else JetBrainsMonoFamily,
+                                fontWeight = if (isEmphasized) FontWeight.SemiBold else FontWeight.Normal,
                             ),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.weight(if (cIdx == 0) 1.7f else 1f),
+                            color = if (isEmphasized) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(columnWeights.getOrElse(cIdx) { 1f }),
                         )
                     }
                 }

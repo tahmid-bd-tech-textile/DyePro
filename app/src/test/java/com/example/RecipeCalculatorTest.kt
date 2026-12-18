@@ -333,7 +333,7 @@ class RecipeCalculatorTest {
         assertTrue(docxEntries.containsKey("[Content_Types].xml"))
         assertTrue(docxEntries.containsKey("word/document.xml"))
         val wordXml = docxEntries["word/document.xml"]!!
-        assertTrue(wordXml.contains("DYELAB"))
+        assertTrue(wordXml.contains("DyePro"))
         assertTrue(wordXml.contains("Polyester"))
         assertTrue(wordXml.contains("Cotton"))
         assertTrue(wordXml.contains("Reduction Clearing"))
@@ -350,6 +350,51 @@ class RecipeCalculatorTest {
         assertTrue(wbXml.contains("Summary"))
         assertTrue(wbXml.contains("Polyester"))
         assertTrue(wbXml.contains("Cotton"))
+    }
+
+    @Test
+    fun test07_reorderedDyesAndAuxiliariesPreserveOrderInSummaryAndDocx() {
+        val originalDyes = listOf(
+            DyeRow(name = "Alpha Yellow", dyeClass = "Reactive Dyes", dyePercent = 1.0, stockPercent = 1.0),
+            DyeRow(name = "Beta Red", dyeClass = "Reactive Dyes", dyePercent = 1.5, stockPercent = 1.0),
+            DyeRow(name = "Gamma Blue", dyeClass = "Reactive Dyes", dyePercent = 0.5, stockPercent = 1.0),
+        )
+        val reorderedDyes = listOf(originalDyes[2], originalDyes[0], originalDyes[1])
+
+        val originalAux = listOf(
+            AuxiliaryRow(name = "Wetting Agent", dosageGpl = 1.0, stockPercent = 5.0),
+            AuxiliaryRow(name = "Glauber's Salt", dosageGpl = 40.0, stockPercent = 20.0),
+            AuxiliaryRow(name = "Soda Ash", dosageGpl = 10.0, stockPercent = 10.0),
+        )
+        val reorderedAux = listOf(originalAux[1], originalAux[2], originalAux[0])
+
+        val task = RecipeTask(
+            taskNumber = 7,
+            taskName = "Reorder Verification",
+            fiberName = "Cotton",
+            totalFabricWeightGrams = 10.0,
+            components = listOf(
+                ComponentRecipe(
+                    fiberName = "Cotton",
+                    blendPercentage = 100.0,
+                    recommendedDyeClass = "Reactive Dyes",
+                    liquorRatio = 10.0,
+                    dyes = reorderedDyes,
+                    auxiliaries = reorderedAux,
+                )
+            )
+        )
+
+        val summary = RecipeCalculator.calculateTask(task)
+        val comp = summary.components.single()
+        assertEquals(listOf("Gamma Blue", "Alpha Yellow", "Beta Red"), comp.dyes.map { it.row.name })
+        assertEquals(listOf("Glauber's Salt", "Soda Ash", "Wetting Agent"), comp.auxiliaries.map { it.row.name })
+
+        val wordXml = readZipEntries(ReportExporter.generateDocxBytes(task, summary, UserProfile(fullName = "Nadia")))["word/document.xml"]!!
+        assertTrue(wordXml.indexOf("Gamma Blue") < wordXml.indexOf("Alpha Yellow"))
+        assertTrue(wordXml.indexOf("Alpha Yellow") < wordXml.indexOf("Beta Red"))
+        assertTrue(wordXml.indexOf("Glauber") < wordXml.indexOf("Soda Ash"))
+        assertTrue(wordXml.indexOf("Soda Ash") < wordXml.indexOf("Wetting Agent"))
     }
 
     private fun readZipEntries(bytes: ByteArray): Map<String, String> {

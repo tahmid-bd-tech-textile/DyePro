@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -59,6 +60,7 @@ import com.example.ui.components.AutocompleteInputField
 import com.example.ui.components.DecimalNumberField
 import com.example.ui.components.FormulaInfoDialog
 import com.example.ui.components.LabSectionCard
+import com.example.ui.components.ReorderableItemList
 import com.example.ui.components.ValidationIssuesCard
 import com.example.ui.theme.JetBrainsMonoFamily
 
@@ -80,9 +82,11 @@ fun Page04RecipeCalculationScreen(
     onAddDyeRow: (componentIndex: Int) -> Unit,
     onRemoveDyeRow: (componentIndex: Int, rowId: String) -> Unit,
     onUpdateDyeRow: (componentIndex: Int, row: DyeRow) -> Unit,
+    onReorderDyes: (componentIndex: Int, fromIndex: Int, toIndex: Int) -> Unit,
     onAddAuxiliaryRow: (componentIndex: Int) -> Unit,
     onRemoveAuxiliaryRow: (componentIndex: Int, rowId: String) -> Unit,
     onUpdateAuxiliaryRow: (componentIndex: Int, row: AuxiliaryRow) -> Unit,
+    onReorderAuxiliaries: (componentIndex: Int, fromIndex: Int, toIndex: Int) -> Unit,
     onResetComponent: (componentIndex: Int) -> Unit,
     onBack: () -> Unit,
     onProceedNext: () -> Unit,
@@ -132,19 +136,19 @@ fun Page04RecipeCalculationScreen(
 
         LazyColumn(
             modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = "Page 04 — Main Recipe Calculation",
+                        text = "Recipe Calculation",
                         style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.onBackground,
                     )
                     Text(
-                        text = "Every edit recalculates immediately in real time. Tap any info icon (i) to inspect the exact formula and units.",
-                        style = MaterialTheme.typography.bodySmall,
+                        text = "All values recalculate live. Long-press and drag any dye or chemical to reorder.",
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -374,23 +378,29 @@ fun Page04RecipeCalculationScreen(
                 }
 
                 // =================================================================
-                // SECTION 02 — Dye Amount Calculation
+                // SECTION 02 — Dye Amount Calculation (Long-Press Reorderable)
                 // =================================================================
                 item {
                     LabSectionCard(
-                        title = "SECTION 02 — Dye Calculation",
-                        subtitle = "Fabric weight auto-linked (${RecipeCalculator.formatValue(activeCalc.componentWeightGrams)} g). Default stock 1%.",
+                        title = "Dyes",
+                        subtitle = "Fabric weight ${RecipeCalculator.formatValue(activeCalc.componentWeightGrams)} g • Long-press to drag and reorder",
                         badgeText = activeCalc.component.recommendedDyeClass,
                         onFormulaInfoClick = { activeFormulaTopic = FormulaTopic.DYE },
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            activeCalc.dyes.forEachIndexed { idx, calcDye ->
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            ReorderableItemList(
+                                items = activeCalc.dyes,
+                                keySelector = { it.row.rowId },
+                                onMove = { from, to -> onReorderDyes(safeCompIdx, from, to) },
+                                spacing = 12.dp,
+                            ) { idx, calcDye, isDragging, _ ->
                                 DyeCalculationRowCard(
                                     index = idx,
                                     calcDye = calcDye,
                                     stockMode = activeCalc.component.stockConcentrationMode,
                                     volumeUnit = task.volumeDisplayUnit,
                                     suggestions = dyeSuggestionsList,
+                                    isDragging = isDragging,
                                     onChange = { updated -> onUpdateDyeRow(safeCompIdx, updated) },
                                     onRemove = { onRemoveDyeRow(safeCompIdx, calcDye.row.rowId) },
                                 )
@@ -403,12 +413,12 @@ fun Page04RecipeCalculationScreen(
                             ) {
                                 OutlinedButton(
                                     onClick = { onAddDyeRow(safeCompIdx) },
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = RoundedCornerShape(14.dp),
                                     modifier = Modifier.testTag("add_dye_button")
                                 ) {
                                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("+ Add Dye")
+                                    Text("Add Dye")
                                 }
                                 Column(horizontalAlignment = Alignment.End) {
                                     Text(
@@ -428,22 +438,28 @@ fun Page04RecipeCalculationScreen(
                 }
 
                 // =================================================================
-                // SECTION 03 — Auxiliary Chemical Calculation
+                // SECTION 03 — Auxiliary Chemical Calculation (Long-Press Reorderable)
                 // =================================================================
                 item {
                     LabSectionCard(
-                        title = "SECTION 03 — Auxiliary Chemicals",
-                        subtitle = "Total liquor auto-linked (${RecipeCalculator.formatValue(activeCalc.totalLiquorMl)} mL). Default stock 5%.",
+                        title = "Auxiliary Chemicals",
+                        subtitle = "Total liquor ${RecipeCalculator.formatValue(activeCalc.totalLiquorMl)} mL • Long-press to drag and reorder",
                         onFormulaInfoClick = { activeFormulaTopic = FormulaTopic.AUXILIARY },
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            activeCalc.auxiliaries.forEachIndexed { idx, calcAux ->
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            ReorderableItemList(
+                                items = activeCalc.auxiliaries,
+                                keySelector = { it.row.rowId },
+                                onMove = { from, to -> onReorderAuxiliaries(safeCompIdx, from, to) },
+                                spacing = 12.dp,
+                            ) { idx, calcAux, isDragging, _ ->
                                 AuxiliaryCalculationRowCard(
                                     index = idx,
                                     calcAux = calcAux,
                                     stockMode = activeCalc.component.stockConcentrationMode,
                                     volumeUnit = task.volumeDisplayUnit,
                                     suggestions = auxSuggestionsList,
+                                    isDragging = isDragging,
                                     onChange = { updated -> onUpdateAuxiliaryRow(safeCompIdx, updated) },
                                     onRemove = { onRemoveAuxiliaryRow(safeCompIdx, calcAux.row.rowId) },
                                 )
@@ -456,12 +472,12 @@ fun Page04RecipeCalculationScreen(
                             ) {
                                 OutlinedButton(
                                     onClick = { onAddAuxiliaryRow(safeCompIdx) },
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = RoundedCornerShape(14.dp),
                                     modifier = Modifier.testTag("add_auxiliary_button")
                                 ) {
                                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("+ Add Chemical")
+                                    Text("Add Chemical")
                                 }
                                 Column(horizontalAlignment = Alignment.End) {
                                     Text(
@@ -698,28 +714,42 @@ private fun DyeCalculationRowCard(
     stockMode: StockConcentrationMode,
     volumeUnit: VolumeUnit,
     suggestions: List<String>,
+    isDragging: Boolean = false,
     onChange: (DyeRow) -> Unit,
     onRemove: () -> Unit,
 ) {
     Surface(
         shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+        color = if (isDragging) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
         border = BorderStroke(
-            1.dp,
-            if (calcDye.error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outlineVariant
+            if (isDragging) 1.5.dp else 1.dp,
+            when {
+                calcDye.error != null -> MaterialTheme.colorScheme.error
+                isDragging -> MaterialTheme.colorScheme.primary
+                else -> MaterialTheme.colorScheme.outlineVariant
+            }
         ),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("dye_row_card_$index"),
     ) {
-        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
+                Icon(
+                    imageVector = Icons.Default.DragIndicator,
+                    contentDescription = "Long-press and drag to reorder dye ${index + 1}",
+                    tint = if (isDragging) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                    modifier = Modifier.size(22.dp),
+                )
                 AutocompleteInputField(
                     value = calcDye.row.name,
                     onValueChange = { onChange(calcDye.row.copy(name = it)) },
-                    label = "Dye ${index + 1} Name",
+                    label = "Dye ${index + 1}",
                     placeholder = "Type or pick dye…",
                     suggestions = suggestions,
                     modifier = Modifier.weight(1f),
@@ -762,11 +792,11 @@ private fun DyeCalculationRowCard(
                     testTagName = "dye_stock_input_$index",
                 )
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = MaterialTheme.colorScheme.primaryContainer,
                     modifier = Modifier.weight(1f),
                 ) {
-                    Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+                    Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp)) {
                         Text(
                             text = "Amount",
                             style = MaterialTheme.typography.labelSmall,
@@ -799,25 +829,39 @@ fun AuxiliaryCalculationRowCard(
     stockMode: StockConcentrationMode,
     volumeUnit: VolumeUnit,
     suggestions: List<String>,
+    isDragging: Boolean = false,
     onChange: (AuxiliaryRow) -> Unit,
     onRemove: () -> Unit,
     tagPrefix: String = "aux",
 ) {
     Surface(
         shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+        color = if (isDragging) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
         border = BorderStroke(
-            1.dp,
-            if (calcAux.error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outlineVariant
+            if (isDragging) 1.5.dp else 1.dp,
+            when {
+                calcAux.error != null -> MaterialTheme.colorScheme.error
+                isDragging -> MaterialTheme.colorScheme.primary
+                else -> MaterialTheme.colorScheme.outlineVariant
+            }
         ),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("${tagPrefix}_row_card_$index"),
     ) {
-        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
+                Icon(
+                    imageVector = Icons.Default.DragIndicator,
+                    contentDescription = "Long-press and drag to reorder chemical ${index + 1}",
+                    tint = if (isDragging) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                    modifier = Modifier.size(22.dp),
+                )
                 AutocompleteInputField(
                     value = calcAux.row.name,
                     onValueChange = { selected ->
@@ -830,7 +874,7 @@ fun AuxiliaryCalculationRowCard(
                         )
                     },
                     label = "Chemical ${index + 1}",
-                    placeholder = "Type S, W, A… or custom name",
+                    placeholder = "Type chemical name…",
                     suggestions = suggestions,
                     modifier = Modifier.weight(1f),
                     testTagName = "${tagPrefix}_name_input_$index",

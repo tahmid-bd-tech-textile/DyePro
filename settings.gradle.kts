@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "DyeLab"
+rootProject.name = "DyePro"
 
 include(":app")

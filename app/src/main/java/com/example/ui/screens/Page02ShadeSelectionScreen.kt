@@ -79,8 +79,8 @@ fun Page02ShadeSelectionScreen(
     Column(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -180,6 +180,7 @@ fun Page02ShadeSelectionScreen(
                         }
                     },
                     singleLine = true,
+                    shape = MaterialTheme.shapes.medium,
                     modifier = Modifier.fillMaxWidth().testTag("shade_search_input"),
                 )
             }
@@ -395,21 +396,24 @@ fun Page02ShadeSelectionScreen(
             }
         }
 
-        Surface(shadowElevation = 6.dp, color = MaterialTheme.colorScheme.surface) {
+        Surface(
+            shadowElevation = 2.dp,
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+        ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                OutlinedButton(onClick = onBack, shape = RoundedCornerShape(12.dp)) {
+                OutlinedButton(onClick = onBack, shape = RoundedCornerShape(14.dp)) {
                     Text("Back")
                 }
                 Button(
                     onClick = onProceedNext,
                     enabled = task.shadeName.isNotBlank(),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.testTag("page02_continue_button")
                 ) {
                     Text("Next: Dyes")

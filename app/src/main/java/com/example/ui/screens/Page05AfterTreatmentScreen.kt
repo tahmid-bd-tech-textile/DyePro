@@ -55,6 +55,7 @@ import com.example.model.VolumeUnit
 import com.example.ui.components.DecimalNumberField
 import com.example.ui.components.FormulaInfoDialog
 import com.example.ui.components.LabSectionCard
+import com.example.ui.components.ReorderableItemList
 import com.example.ui.components.ValidationIssuesCard
 import com.example.ui.theme.JetBrainsMonoFamily
 
@@ -68,6 +69,7 @@ fun Page05AfterTreatmentScreen(
     onAddChemical: (componentIndex: Int, type: AfterTreatmentType) -> Unit,
     onRemoveChemical: (componentIndex: Int, type: AfterTreatmentType, rowId: String) -> Unit,
     onUpdateChemical: (componentIndex: Int, type: AfterTreatmentType, row: AuxiliaryRow) -> Unit,
+    onReorderChemicals: (componentIndex: Int, type: AfterTreatmentType, fromIndex: Int, toIndex: Int) -> Unit,
     onBack: () -> Unit,
     onProceedNext: () -> Unit,
 ) {
@@ -269,6 +271,9 @@ fun Page05AfterTreatmentScreen(
                             onUpdateChemical = { row ->
                                 onUpdateChemical(safeCompIdx, calcAt.process.processType, row)
                             },
+                            onReorderChemicals = { from, to ->
+                                onReorderChemicals(safeCompIdx, calcAt.process.processType, from, to)
+                            },
                             onFormulaInfo = { showFormulaDialog = true },
                         )
                     }
@@ -354,6 +359,7 @@ private fun IndependentAfterTreatmentSection(
     onAddChemical: () -> Unit,
     onRemoveChemical: (String) -> Unit,
     onUpdateChemical: (AuxiliaryRow) -> Unit,
+    onReorderChemicals: (fromIndex: Int, toIndex: Int) -> Unit,
     onFormulaInfo: () -> Unit,
 ) {
     val processType = calcAt.process.processType
@@ -363,13 +369,13 @@ private fun IndependentAfterTreatmentSection(
     }
 
     LabSectionCard(
-        title = "SECTION $sectionLetter — ${processType.displayName}",
-        subtitle = "Independent after-treatment bath for ${RecipeCalculator.formatValue(calcAt.fabricWeightGrams)} g fabric.",
+        title = "$sectionLetter. ${processType.displayName}",
+        subtitle = "Independent bath for ${RecipeCalculator.formatValue(calcAt.fabricWeightGrams)} g fabric • Long-press to reorder chemicals",
         badgeText = "1:${RecipeCalculator.formatValue(calcAt.process.liquorRatio, 1)}",
         onFormulaInfoClick = onFormulaInfo,
         modifier = Modifier.testTag("after_tx_section_${processType.code.lowercase()}")
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (calcAt.issues.isNotEmpty()) {
                 ValidationIssuesCard(issues = calcAt.issues)
             }
@@ -408,13 +414,19 @@ private fun IndependentAfterTreatmentSection(
                 }
             }
 
-            calcAt.chemicals.forEachIndexed { idx, calcChem ->
+            ReorderableItemList(
+                items = calcAt.chemicals,
+                keySelector = { it.row.rowId },
+                onMove = onReorderChemicals,
+                spacing = 12.dp,
+            ) { idx, calcChem, isDragging, _ ->
                 AuxiliaryCalculationRowCard(
                     index = idx,
                     calcAux = calcChem,
                     stockMode = stockMode,
                     volumeUnit = volumeUnit,
                     suggestions = processSuggestions,
+                    isDragging = isDragging,
                     onChange = onUpdateChemical,
                     onRemove = { onRemoveChemical(calcChem.row.rowId) },
                     tagPrefix = "at_${processType.code.lowercase()}",

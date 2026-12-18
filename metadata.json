@@ -1,6 +1,6 @@
 {
-  "name": "DyeLab",
-  "description": "Textile dyeing laboratory recipe calculator with fiber & shade selection, independent blend recipes, after-treatment chemistry, cloud task sync, and A4 PDF/DOCX/XLSX report exports.",
+  "name": "DyePro",
+  "description": "Textile dyeing laboratory recipe calculator with fiber & shade selection, independent blend recipes, reorderable dye & chemical lists, after-treatment chemistry, and clean A4 PDF/DOCX/XLSX report exports.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

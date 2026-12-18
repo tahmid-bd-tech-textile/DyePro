@@ -1,11 +1,11 @@
 <resources>
-    <string name="app_name">DyeLab</string>
-    <string name="app_tagline">Textile Dyeing Laboratory Recipe Calculator</string>
-    <string name="dashboard_title">Lab Workspace</string>
-    <string name="new_task_cta">New Recipe Task</string>
-    <string name="empty_dashboard_title">No Dyeing Tasks Yet</string>
-    <string name="empty_dashboard_subtitle">Start a new laboratory recipe task to calculate liquor ratios, dye stock volumes, auxiliaries, and after-treatments in under two minutes.</string>
-    <string name="action_profile">Student Profile</string>
+    <string name="app_name">DyePro</string>
+    <string name="app_tagline">Textile Dyeing Recipe Calculator</string>
+    <string name="dashboard_title">DyePro Workspace</string>
+    <string name="new_task_cta">New Recipe</string>
+    <string name="empty_dashboard_title">No Dyeing Recipes Yet</string>
+    <string name="empty_dashboard_subtitle">Create a new recipe to calculate fabric weights, dye stock volumes, auxiliaries, and after-treatments with ease.</string>
+    <string name="action_profile">Profile</string>
     <string name="action_save">Save</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_delete">Delete</string>
