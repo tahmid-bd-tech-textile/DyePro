@@ -3,12 +3,12 @@
 A simple Android app that calculates textile dyeing recipes.
 
 ## About
-DyeLab helps textile students and dyeing technicians calculate dye and chemical amounts quickly, without doing long manual calculations.
+DyePro helps textile students and dyeing technicians calculate dye and chemical amounts quickly, without doing long manual calculations.
 
 ## Features
 - Enter fabric weight and shade percentage
-- Set the material-to-liquor ratio [edit if different]
-- Automatically calculates dye, salt, soda ash, and water [edit as per your app]
+- Set the material-to-liquor ratio
+- Automatically calculates dye, salt, soda ash, and water
 - Simple and easy to use
 
 ## How It Works
@@ -30,7 +30,7 @@ DyeLab helps textile students and dyeing technicians calculate dye and chemical 
 - Android Studio
 
 ## Download
-[Download APK](paste your Google Drive link here)
+[Download APK](https://tinyurl.com/Tahmid-Hasan) 
 
 ## Author
 **Tahmid Hasan**
